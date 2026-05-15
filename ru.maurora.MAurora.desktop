@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=ru.maurora.MAurora
+Exec=/usr/bin/ru.maurora.MAurora
+Name=MAurora
+Name[ru]=МАврора
+
+[X-Application]
+OrganizationName=ru.maurora
+ApplicationName=MAurora
