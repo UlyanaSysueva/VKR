@@ -386,7 +386,7 @@ Rectangle {
         anchors.fill: parent
         z: 0
         onClicked: {
-            pageStack.push(Qt.resolvedUrl("../pages/MainPage.qml"), {}, PageStackAction.Animated)
+            pageStack.push(Qt.resolvedUrl("../pages/PlayerPage.qml"), {}, PageStackAction.Animated)
         }
     }
 }
