@@ -3,162 +3,269 @@ import Sailfish.Silica 1.0
 import "../components"
 
 Page {
- id: playlistsPage
- allowedOrientations: Orientation.All
+    id: playlistsPage
+    allowedOrientations: Orientation.All
 
- property int editingIndex: -1
+    // --- ПАЛИТРА ---
+    readonly property color c_bgTop: "#2A1E18"
+    readonly property color c_bgBottom: "#0F0B09"
+    readonly property color c_surface: "#1A1411"
+    readonly property color c_accent: "#A56A3A"
+    readonly property color c_textPrimary: "#F6EADF"
+    readonly property color c_textSecondary: "#8E7A6D"
 
- SilicaListView {
- id: listView
- anchors.top: parent.top
- anchors.left: parent.left
- anchors.right: parent.right
- anchors.bottom: bottomBar.top
- model: playlistManager.playlistNames
+    property int editingIndex: -1
+    property bool menuOpen: false
+    property int selectedPlaylistIndex: -1
 
- header: PageHeader {
- title: qsTr("Плейлисты")
- }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: c_bgTop }
+            GradientStop { position: 1.0; color: c_bgBottom }
+        }
+    }
 
- ViewPlaceholder {
- enabled: listView.count ===0
- text: qsTr("Нет плейлистов")
- hintText: qsTr("Нажмите + для создания")
- }
+    // Фоновое свечение
+    Rectangle {
+        width: parent.width * 1.2; height: width
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top; anchors.topMargin: -width * 0.45
+        radius: width / 2; color: c_accent; opacity: 0.08; smooth: true
+    }
 
- delegate: BackgroundItem {
- id: playlistItem
- width: parent.width
- height: Theme.itemSizeMedium
+    // Диммер для меню
+    Rectangle {
+        id: menuDimmer
+        anchors.fill: parent
+        color: "black"
+        opacity: menuOpen ? 0.7 : 0.0
+        z: 200
+        visible: opacity > 0
+        Behavior on opacity { FadeAnimation {} }
+        MouseArea {
+            anchors.fill: parent
+            enabled: playlistsPage.menuOpen
+            onClicked: playlistsPage.menuOpen = false
+        }
+    }
 
- property bool isEditing: index === editingIndex
+    SilicaListView {
+        id: listView
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: bottomBar.top
+        clip: true
+        spacing: 12
+        model: playlistManager.playlistNames
+        interactive: !menuOpen
 
- Label {
- id: nameLabel
- anchors.verticalCenter: parent.verticalCenter
- anchors.left: parent.left
- anchors.leftMargin: Theme.paddingLarge
- anchors.right: menuBtn.left
- anchors.rightMargin: Theme.paddingMedium
- text: modelData
- color: playlistItem.highlighted ? Theme.highlightColor : Theme.primaryColor
- font.pixelSize: Theme.fontSizeMedium
- truncationMode: TruncationMode.Fade
- visible: !isEditing
- }
+        header: Item {
+            width: listView.width; height: 180
+            Column {
+                anchors.fill: parent; anchors.margins: 24; anchors.topMargin: 54; spacing: 8
+                Label {
+                    text: qsTr("Плейлисты")
+                    font.pixelSize: 42; font.bold: true; color: c_textPrimary
+                }
+                Label {
+                    text: qsTr("Ваши персональные подборки")
+                    font.pixelSize: 18; color: c_accent
+                }
+            }
+        }
 
- TextField {
- id: editField
- anchors.verticalCenter: parent.verticalCenter
- anchors.left: parent.left
- anchors.leftMargin: Theme.paddingLarge
- anchors.right: menuBtn.left
- anchors.rightMargin: Theme.paddingMedium
- text: modelData
- visible: isEditing
+        delegate: BackgroundItem {
+            id: playlistItem
+            height: 110
+            width: listView.width
+            highlightedColor: "transparent" // Убираем синюю вспышку
 
- onVisibleChanged: {
- if (visible) {
- forceActiveFocus()
- selectAll()
- }
- }
+            property bool isEditing: index === editingIndex
 
- onFocusChanged: {
- if (!focus && isEditing) {
- editingIndex = -1
- }
- }
+            Rectangle {
+                id: cardContent
+                width: parent.width - 40
+                height: 100
+                radius: 24
+                anchors.centerIn: parent
+                // Кофейная подсветка вместо синей
+                color: playlistItem.highlighted ? "#322620" : c_surface
+                border.width: 1
+                border.color: isEditing ? c_accent : (playlistItem.highlighted ? Qt.rgba(165/255, 106/255, 58/255, 0.3) : "#15FFFFFF")
 
- Keys.onReturnPressed: {
- var pid = playlistManager.playlistIds[index]
- playlistManager.renamePlaylist(pid, text)
- editingIndex = -1
- }
+                Item {
+                    anchors.fill: parent
+                    anchors.leftMargin: 30
+                    anchors.rightMargin: 10
 
- Keys.onEnterPressed: {
- var pid = playlistManager.playlistIds[index]
- playlistManager.renamePlaylist(pid, text)
- editingIndex = -1
- }
- }
+                    Label {
+                        text: modelData
+                        color: isEditing ? c_accent : c_textPrimary
+                        font.pixelSize: 28
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !isEditing
+                        elide: Text.ElideRight
+                        anchors.left: parent.left
+                        anchors.right: menuBtn.left
+                        anchors.rightMargin: 10
+                    }
 
- IconButton {
- id: menuBtn
- anchors.verticalCenter: parent.verticalCenter
- anchors.right: parent.right
- anchors.rightMargin: Theme.paddingLarge
- icon.source: "image://theme/icon-m-menu"
- onClicked: {
- itemMenu.open(playlistItem)
- }
- }
+                    TextField {
+                        id: editField
+                        visible: isEditing
+                        anchors.left: parent.left
+                        anchors.right: menuBtn.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData
+                        color: c_textPrimary
+                        font.pixelSize: 28
+                        background: null
+                        labelVisible: false
+                        onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+                        Keys.onReturnPressed: {
+                            if (text.trim() !== "") playlistManager.renamePlaylist(playlistManager.playlistIds[index], text);
+                            editingIndex = -1
+                        }
+                        Keys.onEscapePressed: editingIndex = -1
+                    }
 
- ContextMenu {
- id: itemMenu
+                    IconButton {
+                        id: menuBtn
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon.source: "image://theme/icon-m-more"
+                        // Защита иконки от системной синевы
+                        palette {
+                            primaryColor: playlistItem.highlighted ? c_textPrimary : c_accent
+                            highlightColor: playlistItem.highlighted ? c_textPrimary : c_accent
+                        }
+                        opacity: isEditing ? 0.0 : 1.0
+                        onClicked: {
+                            selectedPlaylistIndex = index
+                            menuOpen = true
+                        }
+                    }
+                }
+            }
 
- MenuItem {
- text: qsTr("Переименовать")
- onClicked: {
- editingIndex = index
- }
- }
+            onClicked: {
+                if (isEditing) {
+                    editingIndex = -1
+                } else {
+                    playlistManager.loadPlaylist(playlistManager.playlistIds[index]);
+                    pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"))
+                }
+            }
+        }
+        VerticalScrollDecorator { color: c_accent }
+    }
 
- MenuItem {
- text: qsTr("Удалить")
- onClicked: {
- var pid = playlistManager.playlistIds[index]
- playlistManager.deletePlaylist(pid)
- if (editingIndex === index) {
- editingIndex = -1
- }
- }
- }
- }
+    // --- КАСТОМНОЕ МЕНЮ (МЕДНОЕ МАТОВОЕ) ---
+    Rectangle {
+        id: customMenu
+        width: parent.width
+        height: menuColumn.height + 60
+        z: 210
+        y: menuOpen ? parent.height - height : parent.height
+        color: c_surface
+        radius: 40
 
- onClicked: {
- if (isEditing) {
- editingIndex = -1
- } else {
- playlistManager.loadPlaylist(playlistManager.playlistIds[index])
- pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"))
- }
- }
- }
+        Rectangle {
+            width: parent.width
+            height: 40
+            color: parent.color
+            anchors.bottom: parent.bottom
+        }
+        Behavior on y {
+            NumberAnimation {
+                duration: 250
+                easing.type: Easing.OutCubic
+            }
+        }
 
- VerticalScrollDecorator {}
- }
+        Column {
+            id: menuColumn
+            width: parent.width
+            anchors.top: parent.top
+            anchors.topMargin: 15
 
- // FAB
- Rectangle {
- id: fab
- anchors.right: parent.right
- anchors.rightMargin: Theme.paddingLarge *3
- anchors.bottom: bottomBar.top
- anchors.bottomMargin: Theme.paddingLarge
- width: Theme.iconSizeMedium + Theme.paddingMedium
- height: width
- radius: width /2
- color: Theme.highlightBackgroundColor
- opacity:0.9
+            Rectangle {
+                width: 60
+                height: 5
+                radius: 2.5
+                color: "#30FFFFFF"
+                anchors.horizontalCenter: parent.horizontalCenter
+                Item {
+                    width: 1
+                    height: 20
+                    anchors.top: parent.bottom
+                }
+            }
 
- IconButton {
- anchors.centerIn: parent
- icon.source: "image://theme/icon-m-add"
- icon.color: Theme.primaryColor
- onClicked: {
- var newName = qsTr("Новый плейлист") + " " + (playlistManager.playlistNames.length +1)
- if (playlistManager.createPlaylist(newName)) {
- editingIndex = playlistManager.playlistNames.length -1
- }
- }
- }
- }
+            // Пункт: Переименовать
+            BackgroundItem {
+                width: parent.width; height: 100
+                highlightedColor: Qt.rgba(165/255, 106/255, 58/255, 0.1)
+                Label {
+                    text: qsTr("Изменить название")
+                    anchors.centerIn: parent
+                    color: parent.highlighted ? c_textPrimary : "#E8D8CA"
+                    font.pixelSize: Theme.fontSizeMedium
+                }
+                onClicked: {
+                    editingIndex = selectedPlaylistIndex
+                    menuOpen = false
+                }
+            }
 
- BottomPlayerBar {
- id: bottomBar
- anchors.bottom: parent.bottom
- }
+            // Пункт: Удалить
+            BackgroundItem {
+                width: parent.width
+                height: 100
+                highlightedColor: Qt.rgba(1, 0, 0, 0.1)
+                Label {
+                    text: qsTr("Удалить плейлист")
+                    anchors.centerIn: parent
+                    color: parent.highlighted ? "#FF4444" : "#BDAA99"
+                    font.pixelSize: Theme.fontSizeMedium
+                }
+                onClicked: {
+                    playlistManager.deletePlaylist(playlistManager.playlistIds[selectedPlaylistIndex]);
+                    if (editingIndex === selectedPlaylistIndex) editingIndex = -1
+                    menuOpen = false
+                }
+            }
+            Item { width: parent.width; height: 20 }
+        }
+    }
+
+    // Кнопка добавления (FAB)
+    Rectangle {
+        id: fab
+        anchors.right: parent.right; anchors.rightMargin: 30
+        anchors.bottom: bottomBar.top; anchors.bottomMargin: 30
+        width: 70; height: 70; radius: 35
+        color: c_accent; z: 100
+        visible: !menuOpen
+
+        IconButton {
+            anchors.centerIn: parent
+            icon.source: "image://theme/icon-m-add"
+            palette.primaryColor: "white"
+            onClicked: {
+                var newName = qsTr("Новый плейлист") + " " + (playlistManager.playlistNames.length + 1)
+                if (playlistManager.createPlaylist(newName)) {
+                    editingIndex = playlistManager.playlistNames.length - 1
+                }
+            }
+        }
+    }
+
+    BottomPlayerBar {
+        id: bottomBar
+        anchors.bottom: parent.bottom
+        z: 10
+    }
 }
-
-

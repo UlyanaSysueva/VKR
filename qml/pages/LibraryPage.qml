@@ -21,11 +21,7 @@ Page {
     readonly property color c_textPrimary: "#F6EADF"
     readonly property color c_textSecondary: "#BDAA99"
 
-    /*
-        ==========
-        BACKGROUND
-        ==========
-    */
+    // Глубокий фон
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -34,7 +30,7 @@ Page {
         }
     }
 
-    // Увеличенное мягкое свечение
+    // Мягкое свечение
     Rectangle {
         width: parent.width * 1.6; height: width
         radius: width / 2
@@ -49,26 +45,23 @@ Page {
     SilicaListView {
         id: listView
         anchors.fill: parent
-        spacing: 20 // Больше воздуха между крупными карточками
+        spacing: 20
         clip: true
 
         header: Item {
             width: listView.width
-            height: 200 // Увеличил высоту шапки
-
+            height: 200
             Column {
                 anchors.left: parent.left
                 anchors.leftMargin: 34
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
-
                 Label {
                     text: qsTr("Медиатека")
-                    font.pixelSize: 48 // Крупный заголовок
+                    font.pixelSize: 48
                     font.bold: true
                     color: c_textPrimary
                 }
-
                 Label {
                     text: qsTr("Ваша музыкальная коллекция")
                     font.pixelSize: 20
@@ -88,55 +81,62 @@ Page {
         delegate: BackgroundItem {
             id: delegateItem
             width: listView.width
-            height: 146 // Вернул крупную высоту
+            height: 146
+            highlightedColor: "transparent"
 
             Rectangle {
                 id: cardContainer
-                width: parent.width - 40 // Чуть шире
-                height: 128 // Сама карточка стала выше
+                width: parent.width - 40
+                height: 128
                 anchors.centerIn: parent
-                radius: 32 // Более скругленные углы для "мягкости"
-
+                radius: 32
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: delegateItem.highlighted ? "#352923" : c_cardTop }
-                    GradientStop { position: 1.0; color: delegateItem.highlighted ? "#1E1613" : c_cardBottom }
+                    GradientStop {
+                        position: 0.0
+                        color: delegateItem.highlighted ? "#45342A" : c_cardTop
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: delegateItem.highlighted ? "#2A1E18" : c_cardBottom
+                    }
                 }
-
                 border.width: 1
-                border.color: delegateItem.highlighted ? Qt.rgba(197, 139, 86, 0.5) : Qt.rgba(255, 255, 255, 0.06)
+                border.color: delegateItem.highlighted ? c_accent : Qt.rgba(255, 255, 255, 0.06)
 
-                // Эффект внутреннего объема
-                Rectangle {
-                    anchors.fill: parent
-                    radius: parent.radius
-                    color: "transparent"
-                    border.width: 1
-                    border.color: "#15FFFFFF"
-                    anchors.margins: 1
-                }
+                // Плавная анимация смены цветов
+                Behavior on border.color { ColorAnimation { duration: 100 } }
 
                 Item {
                     anchors.fill: parent
 
-                    // Крупная иконка в подложке
                     Rectangle {
                         id: iconBackground
-                        width: 80; height: 80
+                        width: 80
+                        height: 80
                         radius: 26
                         anchors.left: parent.left
                         anchors.leftMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
-
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#3D2D24" }
-                            GradientStop { position: 1.0; color: "#251B15" }
+                            GradientStop {
+                                position: 0.0
+                                color: "#3D2D24"
+                            }
+                            GradientStop {
+                                position: 1.0
+                                color: "#251B15"
+                            }
                         }
-
                         Icon {
                             anchors.centerIn: parent
-                            width: 38; height: 38
+                            width: 52
+                            height: 52
                             source: model.icon
-                            color: c_accentSoft
+                            palette {
+                                primaryColor: delegateItem.highlighted ? c_textPrimary : c_accentSoft
+                                highlightColor: delegateItem.highlighted ? c_textPrimary : c_accentSoft
+                            }
+                            color: delegateItem.highlighted ? c_textPrimary : c_accentSoft
                         }
                     }
 
@@ -147,42 +147,44 @@ Page {
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
-
                         Label {
                             width: parent.width
                             text: model.name
-                            font.pixelSize: 30 // Вернул крупный шрифт
+                            font.pixelSize: 30
                             font.bold: true
                             color: c_textPrimary
                             truncationMode: TruncationMode.Fade
                         }
-
                         Label {
                             width: parent.width
                             text: model.desc
                             font.pixelSize: 18
-                            color: c_textSecondary
+                            color: delegateItem.highlighted ? c_textPrimary : c_textSecondary
                             truncationMode: TruncationMode.Fade
                         }
                     }
 
-                    // Крупная кнопка перехода
                     Rectangle {
                         id: chevron
-                        width: 50; height: 50
-                        radius: 25
+                        width: 80
+                        height: 80
+                        radius: 26
                         anchors.right: parent.right
                         anchors.rightMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
                         color: Qt.rgba(0, 0, 0, 0.2)
                         border.width: 1
-                        border.color: "#15FFFFFF"
-
+                        border.color: delegateItem.highlighted ? c_accent : "#15FFFFFF"
                         Icon {
                             anchors.centerIn: parent
                             source: "image://theme/icon-m-right"
-                            color: c_textSecondary
-                            width: 32; height: 32
+                            width: 52
+                            height: 52
+                            palette {
+                                primaryColor: delegateItem.highlighted ? c_accent : c_textSecondary
+                                highlightColor: delegateItem.highlighted ? c_accent : c_textSecondary
+                            }
+                            color: delegateItem.highlighted ? c_accent : c_textSecondary
                         }
                     }
                 }
@@ -195,7 +197,6 @@ Page {
                     for (var i = 0; i < saved.length; i++) allTracks.push(saved[i])
                     var local = localMusic.getLocalTracks()
                     for (var j = 0; j < local.length; j++) allTracks.push(local[j])
-
                     var currentTrackObj = null
                     if (player.currentTitle !== "") {
                         currentTrackObj = {
@@ -205,7 +206,6 @@ Page {
                             "album": player.currentAlbum
                         }
                     }
-
                     pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), {
                         "currentTrack": currentTrackObj,
                         "sourceTracks": allTracks
@@ -217,7 +217,7 @@ Page {
         }
 
         footer: Item { width: parent.width; height: bottomBar.height + 40 }
-        VerticalScrollDecorator {}
+        VerticalScrollDecorator { color: c_accent }
     }
 
     BottomPlayerBar {

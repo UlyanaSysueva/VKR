@@ -4,374 +4,340 @@ import "../components"
 
 Page {
     id: jamendoPage
-
     allowedOrientations: Orientation.All
 
- property var currentTrackId:
-        player ? (player.currentTrackId || "") : ""
+    // --- ПАЛИТРА (Концепт "Медный матовый") ---
+    readonly property color c_bgTop: "#2A1E18"
+    readonly property color c_bgBottom: "#0F0B09"
+    readonly property color c_surface: "#1A1411"
+    readonly property color c_accent: "#A56A3A"
+    readonly property color c_textPrimary: "#F6EADF"
+    readonly property color c_textSecondary: "#8E7A6D"
+    readonly property color c_divider: "#2E231D"
 
+    property var currentTrackId: player ? (player.currentTrackId || "") : ""
     property string apiError: ""
     property string downloadStatus: ""
-
-    property int initialLimit:20
-    property int loadMoreLimit:15
-    property int nextOffset:0
-    property int lastRequestedLimit:0
+    property int initialLimit: 20
+    property int loadMoreLimit: 15
+    property int nextOffset: 0
+    property int lastRequestedLimit: 0
     property string currentQuery: ""
     property bool hasMore: true
     property bool loadingMore: false
-    property int initialOffset:0
 
-    function trackExists(trackId) {
-        for (var i =0; i < jamendoTracksModel.count; i++) {
-            if (jamendoTracksModel.get(i).trackId === trackId)
-            return true
-        }
-        return false
-    }
-
-    function updatePlayerQueue() {
-        var queue = []
-        for (var i =0; i < jamendoTracksModel.count; i++) {
-            var item = jamendoTracksModel.get(i)
-            if (!item.url) continue
-            queue.push({
-                "trackId": item.trackId,
-                "title": item.title,
-                "artist": item.artist,
-                "album": item.album,
-                "url": item.url,
-                "coverUrl": item.coverUrl || "",
-                "duration": item.duration ||0,
-                "source": item.source || "jamendo"
-            })
-        }
-        if (queue.length >0) {
-            player.setQueue(queue)
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: jamendoPage.c_bgTop }
+            GradientStop { position: 1.0; color: jamendoPage.c_bgBottom }
         }
     }
 
     SilicaListView {
         id: listView
-
-        anchors {
-            top: parent.top
-            left: parent.left
-            right: parent.right
-            bottom: bottomBar.top
-        }
-
-        model: jamendoTracksModel
+        anchors.fill: parent
         clip: true
+        spacing: 12 // Чуть плотнее для стиля
+        model: jamendoTracksModel
 
-        header: Column {
-            width: parent.width
-            spacing: Theme.paddingMedium
+        header: Item {
+            width: listView.width
+            height: 220
 
-            PageHeader {
-                title: qsTr("Jamendo")
-            }
+            Column {
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 20
 
-            SearchField {
-                id: searchField
-                width: parent.width
-                placeholderText: qsTr("Поиск треков...")
+                Label {
+                    text: qsTr("Jamendo")
+                    font.pixelSize: 42
+                    font.bold: true
+                    color: jamendoPage.c_textPrimary
+                }
 
-                onTextChanged: {
-                    var trimmedText = text.trim()
-                    if (trimmedText === currentQuery) return;
+                // КРАСИВОЕ ПОЛЕ ПОИСКА
+                Rectangle {
+                    id: searchContainer
+                    width: parent.width
+                    height: 80
+                    radius: 20
+                    color: jamendoPage.c_surface
+                    border.width: 1
+                    border.color: searchField.activeFocus ? jamendoPage.c_accent : jamendoPage.c_divider
 
-                    apiError = ""
-                    jamendoApi.reset()
-                    jamendoTracksModel.clear()
-                    nextOffset =0
-                    hasMore = true
-                    loadingMore = false
-                    currentQuery = trimmedText
+                    TextField {
+                        id: searchField
+                        width: parent.width
+                        height: 70
+                        anchors.centerIn: parent
+                        textLeftMargin: 30
+                        textRightMargin: 30
+                        placeholderText: qsTr("Поиск музыки...")
+                        color: jamendoPage.c_textPrimary
+                        placeholderColor: jamendoPage.c_textSecondary
+                        font.pixelSize: Theme.fontSizeMedium
+                        Component.onCompleted: {
+                            if (textEditor) {
+                                textEditor.verticalAlignment = Text.AlignVCenter
+                            }
+                        }
+                        background: null
+                        labelVisible: false
 
-                    if (currentQuery.length >2) {
-                        lastRequestedLimit = initialLimit
-                        jamendoApi.searchTracksOffset(currentQuery,0, initialLimit)
-                    } else if (currentQuery.length ===0) {
-                        if (jamendoPage.status === PageStatus.Active) {
-                            lastRequestedLimit = initialLimit
-                            jamendoApi.getTracksOffset(0, initialLimit)
+                        onTextChanged: {
+                            var trimmedText = text.trim()
+                            if (trimmedText === currentQuery) return
+                            searchDebounceTimer.pendingQuery = trimmedText
+                            searchDebounceTimer.restart()
+                        }
+                    }
+                    Timer {
+                        id: searchDebounceTimer
+                        interval: 500 // Ждем 500 мс после окончания ввода
+                        repeat: false
+                        property string pendingQuery: ""
+                        onTriggered: {
+                            jamendoApi.reset()
+                            jamendoTracksModel.clear()
+                            nextOffset = 0
+                            hasMore = true
+                            currentQuery = pendingQuery
+
+                            if (currentQuery.length > 2) {
+                                lastRequestedLimit = initialLimit
+                                jamendoApi.searchTracksOffset(currentQuery, 0, initialLimit)
+                            } else if (currentQuery.length === 0) {
+                                lastRequestedLimit = initialLimit
+                                jamendoApi.getTracksOffset(0, initialLimit)
+                            }
                         }
                     }
                 }
             }
-
-            SectionHeader {
-                text: qsTr("Треки")
-            }
         }
 
-        ViewPlaceholder {
-            enabled:
-                jamendoTracksModel.count ===0 && !jamendoApi.loading
+        delegate: ListItem {
+                    id: trackCard
+                    contentHeight: 110
+                    width: listView.width
 
-            text: apiError
-                  ? qsTr("Ошибка: %1").arg(apiError)
-                  : qsTr("Нет треков")
+                    // Контекстное меню теперь привязано правильно
+                    menu: ContextMenu {
+                        MenuItem {
+                            text: qsTr("Информация")
+                            onClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": model })
+                        }
+                        MenuItem {
+                            text: qsTr("Похожие треки")
+                            onClicked: pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": model })
+                        }
+                        MenuItem {
+                            text: qsTr("Добавить в плейлист")
+                            onClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": model })
+                        }
+                    }
 
-            hintText: apiError
-                      ? qsTr("Проверьте подключение к интернету")
-                      : qsTr("Введите запрос или выберите категорию")
-        }
+                    Rectangle {
+                        id: cardContent
+                        width: parent.width - 40
+                        height: 100
+                        radius: 24
+                        anchors.centerIn: parent
+                        color: trackCard.highlighted ? "#251D18" : jamendoPage.c_surface
 
-        delegate: TrackDelegate {
-            width: ListView.view.width
+                        border.width: 1
+                        border.color: model.trackId === currentTrackId ? jamendoPage.c_accent : "#15FFFFFF"
 
-            track: ({
-                "trackId": model.trackId,
-                "title": model.title,
-                "artist": model.artist,
-                "album": model.album,
-                "url": model.url,
-                "coverUrl": model.coverUrl || "",
-                "duration": model.duration ||0,
-                "source": model.source || "jamendo"
-            })
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
+                            spacing: 20
 
-            showDuration: false
-            showDownloadButton: true
+                            Rectangle {
+                                width: 70; height: 70
+                                radius: 14
+                                color: "#120D0A"
+                                anchors.verticalCenter: parent.verticalCenter
+                                clip: true
+                                Image {
+                                    anchors.fill: parent
+                                    source: model.coverUrl ? model.coverUrl : "image://theme/icon-m-music"
+                                    fillMode: Image.PreserveAspectCrop
+                                }
+                            }
 
-            isPlaying:
-            currentTrackId === track.trackId &&
-            player.isPlaying
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 160
+                                spacing: 4
 
-            onPlayClicked: {
-                console.log("[Jamendo] play clicked:", track)
+                                Label {
+                                    text: model.title
+                                    font.pixelSize: 26
+                                    font.bold: model.trackId === currentTrackId
+                                    color: model.trackId === currentTrackId ? jamendoPage.c_accent : jamendoPage.c_textPrimary
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                }
 
-                if (!track.url || track.url === "") {
-                    console.log("[Jamendo] no URL")
-                    return
-                }
+                                Label {
+                                    text: model.artist
+                                    font.pixelSize: 18
+                                    color: jamendoPage.c_textSecondary
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                }
+                            }
 
-                console.log("[Jamendo] play:", track.trackId, track.title, track.url)
+                            IconButton {
+                                id: downloadBtn
+                                anchors.verticalCenter: parent.verticalCenter
+                                // Проверка через свойство модели или downloader
+                                property bool isDownloaded: fileDownloader.isDownloaded(model.trackId)
+                                icon.source: isDownloaded ? "image://theme/icon-m-acknowledge" : "image://theme/icon-m-download"
+                                icon.palette.primaryColor: isDownloaded ? jamendoPage.c_accent : jamendoPage.c_textSecondary
+                                enabled: !isDownloaded
+                                onClicked: {
+                                    fileDownloader.downloadTrack(model.url, model.trackId, model.artist, model.title, model.coverUrl)
+                                }
+                            }
+                        }
+                    }
 
-                if (player.currentTitle === track.title && player.isPlaying) {
-                    player.pause()
-                    return
-                }
-
-                player.playTrackAt(model.index)
-            }
-
-            onAddToPlaylistClicked: {
-                pageStack.push(
-                    Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"),
-                    { "track": track }
-                )
-            }
-
-            onInfoClicked: {
-                pageStack.push(
-                    Qt.resolvedUrl("../components/TrackInfoDialog.qml"),
-                    { "track": track }
-                )
-            }
-
-            onDownloadClicked: {
-                console.log("[Jamendo] download:", track.trackId, track.title)
-                if (track.url && track.url !== "") {
-                    fileDownloader.downloadTrack(track.url, track.trackId, track.artist, track.title, track.coverUrl)
-                }
-            }
-
-            onDeleteClicked: {
-                console.log("[Jamendo] delete from list:", track.trackId)
-                for (var i =0; i < jamendoTracksModel.count; i++) {
-                    if (jamendoTracksModel.get(i).trackId === track.trackId) {
-                        jamendoTracksModel.remove(i)
-                        break
+                    onClicked: {
+                        if (player.currentTrackId === model.trackId && player.isPlaying) {
+                            player.pause()
+                        } else {
+                            player.playTrackAt(index)
+                        }
                     }
                 }
-                updatePlayerQueue()
-            }
-
-            onLyricsClicked: {
-                pageStack.push(Qt.resolvedUrl("LyricsPage.qml"), { "track": track })
-            }
-
-            onRecommendationsClicked: {
-                pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": track })
-            }
+        footer: Item {
+            width: listView.width
+            height: loadingMore ? Theme.itemSizeLarge : 140 // Чтобы нижний бар не перекрывал список
+            BusyIndicator { anchors.centerIn: parent; running: loadingMore; size: BusyIndicatorSize.Small }
         }
 
         VerticalScrollDecorator {}
 
-        footer: Item {
-            width: listView.width
-            height: loadingMore ? Theme.itemSizeLarge :0
-            visible: loadingMore
-
-            BusyIndicator {
-                anchors.centerIn: parent
-                running: loadingMore
-                size: BusyIndicatorSize.Small
-            }
-        }
-
         onContentYChanged: {
-            console.log("[Scroll] raw: contentY=" + contentY
-                        + " contentHeight=" + contentHeight
-                        + " height=" + height)
-
             if (loadingMore || !hasMore || jamendoApi.loading || jamendoTracksModel.count === 0) return
-
-            var remainingSpace = contentHeight - (contentY + height)
-
-            console.log("[Scroll] remainingSpace=" + remainingSpace)
-
-            if (remainingSpace < 500) {
-                console.log("[Scroll] Near bottom. Remaining space:", remainingSpace)
-                loadMore()
-            }
+            if (contentHeight - (contentY + height) < 600) loadMore()
         }
     }
 
-    ListModel {
-        id: jamendoTracksModel
-    }
+    ListModel { id: jamendoTracksModel }
 
-    Connections {
-        target: fileDownloader
-
-        onDownloadFinished: {
-            var trackTitle = ""
-            for (var i =0; i < jamendoTracksModel.count; i++) {
-                var t = jamendoTracksModel.get(i)
-                if (t.trackId === trackId) {
-                    trackTitle = t.title
-                    break
-                }
-            }
-            downloadStatus = (trackTitle || trackId) + " скачан"
-        }
-
-        onDownloadError: {
-            var trackTitle = ""
-            for (var i =0; i < jamendoTracksModel.count; i++) {
-                var t = jamendoTracksModel.get(i)
-                if (t.trackId === trackId) {
-                    trackTitle = t.title
-                    break
-                }
-            }
-            downloadStatus = "Ошибка загрузки " + (trackTitle || trackId)
-        }
-    }
-
+    // ЛОГИКА API (Без изменений, только фикс индикатора)
     Connections {
         target: jamendoApi
-
         onTracksReceived: {
             loadingMore = false
-            console.log("QML: tracks received", tracks.length)
-
-            apiError = ""
-
-            var addedCount =0
-
-            for (var i =0; i < tracks.length; i++) {
-                var t = tracks[i]
-
-                if (!t.url || t.url === "") {
-                    console.log("[Jamendo] skip no url:", t.title)
-                    continue
-                }
-
-                if (!trackExists(t.trackId)) {
-                    jamendoTracksModel.append(t)
-                    addedCount++
-                } else {
-                    console.log("[Jamendo] skip duplicate:", t.trackId)
-                }
+            for (var i = 0; i < tracks.length; i++) {
+                if (!trackExists(tracks[i].trackId)) jamendoTracksModel.append(tracks[i])
             }
-
             nextOffset += lastRequestedLimit
-
-            if (tracks.length < lastRequestedLimit) {
-                hasMore = false
-            }
-
-            updatePlayerQueue()
-        }
-
-        onErrorOccurred: {
-            loadingMore = false
-            apiError = error
-            if (jamendoTracksModel.count ===0) {
-                hasMore = false
-            }
+            if (tracks.length < lastRequestedLimit) hasMore = false
         }
     }
 
-    BusyIndicator {
-        anchors.centerIn: parent
-        running: jamendoApi.loading && jamendoTracksModel.count ===0
-        visible: running
-        size: BusyIndicatorSize.Large
-    }
-
-    Label {
-        id: statusLabel
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.itemSizeExtraLarge + Theme.paddingLarge
-        text: downloadStatus
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.highlightColor
-        visible: downloadStatus !== ""
-
-        Timer {
-            id: statusTimer
-            interval:3000
-            onTriggered: downloadStatus = ""
+    function trackExists(trackId) {
+        for (var i = 0; i < jamendoTracksModel.count; i++) {
+            if (jamendoTracksModel.get(i).trackId === trackId) return true
         }
-
-        onVisibleChanged: {
-            if (visible) statusTimer.start()
-        }
-    }
-
-    Component.onCompleted: {
-        console.log("[JamendoPage] onCompleted")
-        jamendoApi.reset()
-        jamendoTracksModel.clear()
-
-        nextOffset = 0
-        hasMore = true
-        loadingMore = false
-        currentQuery = ""
-
-        lastRequestedLimit = initialLimit
-        jamendoApi.getTracksOffset(0, initialLimit)
-    }
-
-    Component.onDestruction: {
-        console.log("[JamendoPage] onDestruction")
+        return false
     }
 
     function loadMore() {
-        if (loadingMore || !hasMore || jamendoApi.loading){
-            console.log("[loadMore] Blocked: loadingMore=" + loadingMore + " hasMore=" + hasMore)
-            return
-        }
-        console.log("[loadMore] Execution started for offset:", nextOffset)
+        if (loadingMore || !hasMore || jamendoApi.loading) return
         loadingMore = true
         lastRequestedLimit = loadMoreLimit
-        console.log("[loadMore] Fetching next batch. Offset:", nextOffset, "limit:", loadMoreLimit)
-            if (currentQuery.length >0) {
-            jamendoApi.searchTracksOffset(currentQuery, nextOffset, loadMoreLimit)
-        } else {
-            jamendoApi.getTracksOffset(nextOffset, loadMoreLimit)
-        }
+        if (currentQuery.length > 0) jamendoApi.searchTracksOffset(currentQuery, nextOffset, loadMoreLimit)
+        else jamendoApi.getTracksOffset(nextOffset, loadMoreLimit)
     }
 
-    BottomPlayerBar {
-        id: bottomBar
-        anchors.bottom: parent.bottom
+    Component.onCompleted: {
+        jamendoApi.reset()
+        jamendoTracksModel.clear()
+        jamendoApi.getTracksOffset(0, initialLimit)
     }
+
+    BottomPlayerBar { id: bottomBar; anchors.bottom: parent.bottom }
+    // --- СИСТЕМА УВЕДОМЛЕНИЙ В НАШЕМ СТИЛЕ ---
+
+        property string toastMessage: ""
+
+        Connections {
+            onDownloadFinished: {
+                toastMessage = qsTr("Трек успешно сохранен")
+                toastTimer.restart()
+            }
+            onDownloadError: {
+                toastMessage = qsTr("Ошибка при загрузке")
+                toastTimer.restart()
+            }
+        }
+
+        // Всплывающее уведомление (Toast)
+        Rectangle {
+            id: toastPopup
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: bottomBar.top
+            anchors.bottomMargin: 20
+
+            width: toastLabel.width + 60
+            height: 70
+            radius: 35
+
+            // Матовый темный фон с медной обводкой
+            color: "#E61A1411" // Немного прозрачности
+            border.color: jamendoPage.c_accent
+            border.width: 1
+
+            opacity: toastMessage !== "" ? 1.0 : 0.0
+            scale: toastMessage !== "" ? 1.0 : 0.8
+            visible: opacity > 0
+
+            Behavior on opacity { FadeAnimation {} }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 15
+
+                // Иконка статуса (можно менять в зависимости от текста, если нужно)
+                Icon {
+                    source: "image://theme/icon-s-cloud-download"
+                    color: jamendoPage.c_accent
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Label {
+                    id: toastLabel
+                    text: toastMessage
+                    color: jamendoPage.c_textPrimary
+                    font.pixelSize: Theme.fontSizeSmall
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+        }
+
+        Timer {
+            id: toastTimer
+            interval: 3000
+            onTriggered: toastMessage = ""
+        }
+
+        // Индикатор первичной загрузки (BusyIndicator) в центре
+        BusyIndicator {
+            anchors.centerIn: parent
+            running: jamendoApi.loading && jamendoTracksModel.count === 0
+            size: BusyIndicatorSize.Large
+            // В Sailfish нельзя напрямую менять цвет BusyIndicator,
+            // но мы можем наложить легкий цветной фильтр через палитру
+            palette.highlightColor: jamendoPage.c_accent
+        }
 }

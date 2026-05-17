@@ -6,195 +6,171 @@ Page {
     id: localMusicPage
     allowedOrientations: Orientation.All
 
-    // Константы палитры "Dark Roast"
-    readonly property color c_bg: "#120D0A"
-    readonly property color c_surface: "#1A1411"
-    readonly property color c_accent: "#B97842"
-    readonly property color c_text_primary: "#F6EADF"
-    readonly property color c_text_secondary: "#8E7A6D"
+    palette {
+        highlightDimmerColor: Qt.rgba(0, 0, 0, 0.6)
+        highlightColor: Qt.rgba(165/255, 106/255, 58/255, 0.15) // Наш медный (c_accent) с прозрачностью
+        highlightBackgroundColor: "#1A1411" // Наш c_surface
+    }
+
+    // --- ТЁМНАЯ КОФЕЙНАЯ ПАЛИТРА ---
+    readonly property color c_bgTop: "#2A1E18"
+    readonly property color c_bgBottom: "#120D0A"
+    readonly property color c_accent: "#A56A3A"
+    readonly property color c_textPrimary: "#F5E9DE"
+    readonly property color c_textSecondary: "#BDAA99"
 
     property var currentTrackId: player ? (player.currentTrackId || "") : ""
 
-    // Глубокий матовый фон всей страницы
+    // Глубокий градиентный фон
     Rectangle {
         anchors.fill: parent
-        color: localMusicPage.c_bg
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: localMusicPage.c_bgTop }
+            GradientStop { position: 1.0; color: localMusicPage.c_bgBottom }
+        }
+    }
+    Rectangle {
+        id: manualDimmer
+        anchors.fill: parent
+        color: "#000000"
+        // Проявляется только когда на странице открыто любое контекстное меню
+        opacity: listView.contextMenuOpen ? 0.6 : 0.0
+        visible: opacity > 0
+        z: 5 // Выше списка, но ниже самого меню
+        Behavior on opacity { FadeAnimation {} }
+    }
+
+    // Мягкое свечение сверху для атмосферы
+    Rectangle {
+        width: parent.width * 1.2; height: width
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: -width * 0.45
+        radius: width / 2
+        color: c_accent
+        opacity: 0.08
+        smooth: true
     }
 
     SilicaListView {
         id: listView
-        anchors.fill: parent
-        clip: true
-        spacing: 20 // Увеличили отступ для "воздушности"
+        property bool contextMenuOpen: contextMenu !== null
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: bottomBar.top
         model: localTracksModel
+        clip: true
+        spacing: 12 // Немного отступа между элементами
 
+        // Кастомный заголовок в новом стиле
         header: Item {
             width: listView.width
-            height: 160
+            height: 140
             Column {
                 anchors.left: parent.left
-                anchors.right: parent.right
                 anchors.margins: 24
                 anchors.top: parent.top
-                anchors.topMargin: 60
-                spacing: 10
-
+                anchors.topMargin: 54
+                spacing: 8
                 Label {
                     text: qsTr("Локальные файлы")
-                    font.pixelSize: 42
+                    font.pixelSize: 38
                     font.bold: true
-                    color: c_text_primary
+                    color: c_textPrimary
                 }
                 Label {
-                    text: qsTr("Треков: %1").arg(localTracksModel.count)
-                    font.pixelSize: 20
+                    text: localTracksModel.count > 0 ? qsTr("Треков: %1").arg(localTracksModel.count) : qsTr("Библиотека пуста")
+                    font.pixelSize: 16
                     color: c_accent
                 }
             }
         }
 
-        delegate: ListItem {
-            id: trackDelegate
-            width: listView.width
-            contentHeight: 140 // Увеличили высоту элемента
+        ViewPlaceholder {
+            enabled: localTracksModel.count === 0 && !localMusic.scanning
+            text: qsTr("Локальные треки не найдены")
+            hintText: qsTr("Сканирование папок с музыкой...")
+        }
 
-            property var trackData: {
-                "trackId": model.trackId || "",
-                "title": model.title || "",
-                "artist": model.artist || "",
+        delegate: TrackDelegate {
+            // Передача данных (твоя рабочая структура)
+            track: {
+                "trackId": model.trackId,
+                "title": model.title,
+                "artist": model.artist,
+                "album": model.album,
+                "url": model.url,
+                "coverUrl": model.coverUrl || "",
                 "duration": model.duration || 0,
-                "coverUrl": model.coverUrl || ""
+                "source": model.source || "local"
             }
 
-            property bool isPlaying: currentTrackId === trackData.trackId
+            isPlaying: currentTrackId === model.trackId && player.isPlaying
 
-            // Фоновая подложка элемента (чисто матовая)
-            Rectangle {
-                id: cardBody
-                width: parent.width - 32
-                height: 120
-                anchors.centerIn: parent
-                radius: 20
-
-                // Едва заметная подсветка при нажатии или активном треке
-                color: trackDelegate.highlighted ? Qt.rgba(255, 255, 255, 0.05) : "transparent"
-
-                // Обводка ТОЛЬКО для играющего трека
-                border.width: isPlaying ? 2 : 0
-                border.color: c_accent
-
-                // Укрупненная обложка
-                Rectangle {
-                    id: coverWrapper
-                    width: 90; height: 90
-                    radius: 15
-                    clip: true
-                    anchors.left: parent.left
-                    anchors.leftMargin: 15
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: "#000000"
-
-                    Image {
-                        anchors.fill: parent
-                        source: trackData.coverUrl !== "" ? trackData.coverUrl : "image://theme/icon-m-music"
-                        fillMode: Image.PreserveAspectCrop
-                        smooth: true
+            onPlayClicked: {
+                if (player.currentTitle === model.title && player.isPlaying) {
+                    player.pause()
+                } else {
+                    var queue = []
+                    var targetTrackId = model.trackId
+                    for (var i = 0; i < localTracksModel.count; i++) {
+                        var item = localTracksModel.get(i)
+                        queue.push({
+                            "trackId": item.trackId,
+                            "title": item.title,
+                            "artist": item.artist,
+                            "album": item.album,
+                            "url": item.url,
+                            "coverUrl": item.coverUrl || "",
+                            "duration": item.duration || 0,
+                            "source": item.source || "local"
+                        })
                     }
+                    player.setQueue(queue)
+
+                    if (player.shuffle) {
+                        var idx = player.findTrackIndex(targetTrackId)
+                        if (idx >= 0) {
+                            player.playTrackAt(idx)
+                            return
+                        }
+                    }
+                    player.playTrackAt(index)
                 }
+            }
 
-                // Текстовый блок (Максимально крупно)
-                Column {
-                    anchors.left: coverWrapper.right
-                    anchors.leftMargin: 25
-                    anchors.right: controlsRow.left
-                    anchors.rightMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
+            onAddToPlaylistClicked: {
+                pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": track })
+            }
 
-                    Label {
-                        width: parent.width
-                        text: trackData.title || qsTr("Неизвестный трек")
-                        color: isPlaying ? c_text_primary : "#E8D8CA"
-                        font.pixelSize: 32 // Очень крупно
-                        font.bold: isPlaying
-                        truncationMode: TruncationMode.Fade
-                    }
+            onInfoClicked: {
+                pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": track })
+            }
 
-                    Label {
-                        width: parent.width
-                        text: trackData.artist || qsTr("Неизвестный исполнитель")
-                        color: c_text_secondary
-                        font.pixelSize: 24 // Крупно
-                        truncationMode: TruncationMode.Fade
-                    }
-                }
-
-                // Кнопки управления
-                Row {
-                    id: controlsRow
-                    anchors.right: parent.right
-                    anchors.rightMargin: 15
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 15
-
-                    Label {
-                        text: formatTime(trackData.duration)
-                        font.pixelSize: 20
-                        color: c_text_secondary
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    IconButton {
-                        property bool isSaved: playlistManager.isTrackSaved(trackData.trackId)
-                        icon.source: isSaved ? "image://theme/icon-m-favorite-selected" : "image://theme/icon-m-favorite"
-                        icon.palette.primaryColor: isSaved ? c_accent : c_text_secondary
-                        onClicked: isSaved ? playlistManager.removeSavedTrack(trackData.trackId) : playlistManager.saveTrack(trackData)
-                    }
-
-                    IconButton {
-                        icon.source: "image://theme/icon-m-menu"
-                        icon.palette.primaryColor: c_text_secondary
-                        onClicked: trackDelegate.openMenu()
+            onDeleteClicked: {
+                console.log("[Local] delete:", track.trackId)
+                var removed = localMusic.deleteLocalTrack(track.trackId)
+                if (removed) {
+                    for (var i = 0; i < localTracksModel.count; i++) {
+                        if (localTracksModel.get(i).trackId === track.trackId) {
+                            localTracksModel.remove(i)
+                            break
+                        }
                     }
                 }
             }
 
-            onClicked: {
-                if (isPlaying && player.isPlaying) player.pause()
-                else player.playTrack(trackData) // Предполагаем метод в твоем плеере
+            onLyricsClicked: {
+                pageStack.push(Qt.resolvedUrl("LyricsPage.qml"), { "track": track })
             }
 
-            menu: Component {
-                ContextMenu {
-                    MenuItem {
-                        text: qsTr("Информация")
-                        color: highlighted ? c_accent : c_text_primary
-                        onClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": trackDelegate.trackData })
-                    }
-                    MenuItem {
-                        text: qsTr("Добавить в плейлист")
-                        color: highlighted ? c_accent : c_text_primary
-                        onClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": trackDelegate.trackData })
-                    }
-                    MenuItem {
-                        text: qsTr("Удалить")
-                        color: highlighted ? "#FF4444" : c_text_primary
-                        onClicked: console.log("Удаление...")
-                    }
-                }
+            onRecommendationsClicked: {
+                pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": track })
             }
         }
 
-        footer: Item { width: parent.width; height: 160 }
         VerticalScrollDecorator {}
-    }
-
-    function formatTime(ms) {
-        if (!ms || ms <= 0) return "0:00"
-        var total = Math.floor(ms / 1000)
-        var m = Math.floor(total / 60)
-        var s = total % 60
-        return m + ":" + (s < 10 ? "0" + s : s)
     }
 
     ListModel { id: localTracksModel }
@@ -202,16 +178,36 @@ Page {
     Connections {
         target: localMusic
         onScanFinished: {
+            console.log("Scan finished, tracks count:", tracks.length)
             localTracksModel.clear()
-            for (var i = 0; i < tracks.length; i++) localTracksModel.append(tracks[i])
+            for (var i = 0; i < tracks.length; i++) {
+                localTracksModel.append(tracks[i])
+            }
+            logTrackCovers()
         }
     }
 
-    Component.onCompleted: localMusic.scanMusicFolders()
+    BusyIndicator {
+        anchors.centerIn: parent
+        running: localMusic.scanning
+        visible: running
+        size: BusyIndicatorSize.Large
+    }
+
+    Component.onCompleted: {
+        localMusic.scanMusicFolders()
+    }
+
+    function logTrackCovers() {
+        for (var i = 0; i < localTracksModel.count; i++) {
+            var t = localTracksModel.get(i)
+            console.log("Track", i, "coverUrl:", t.coverUrl || "EMPTY")
+        }
+    }
 
     BottomPlayerBar {
         id: bottomBar
         anchors.bottom: parent.bottom
-        z: 100
+        z: 10 // Гарантируем, что бар поверх списка
     }
 }
