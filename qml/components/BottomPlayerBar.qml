@@ -6,387 +6,193 @@ Rectangle {
 
     anchors.left: parent.left
     anchors.right: parent.right
+    anchors.margins: 16
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 20 // Чуть выше для "воздуха"
 
-    property int padding: Theme.paddingMedium
-    property int controlsSpacing: Theme.paddingLarge + 18
+    readonly property color c_accent_orange: "#B97842"
+    readonly property color c_accent_light: "#E3AB78"
+    readonly property color c_text_gold: "#F6EADF"
+    readonly property color c_dark_roast: "#1A1411"
 
-    height: visible ? Theme.itemSizeExtraLarge : 0
+    readonly property int sidePadding: 24
+    readonly property real currentProgress: player && player.duration > 0 ? player.position / player.duration : 0
 
-    radius: Theme.paddingMedium
-    color: "#DD141414"
+    height: visible ? 140 : 0 // Немного увеличили высоту для баланса
+    radius: 35
+    visible: !!player && player.currentTrackId !== ""
+
+    // Матовый темный фон без лишнего глянца
+    color: Qt.rgba(26/255, 20/255, 17/255, 0.95)
+
+    // Тонкая стильная рамка
+    border.width: 1
+    border.color: Qt.rgba(185/255, 120/255, 66/255, 0.2)
 
     z: 100
-    clip: true
 
-    visible: player &&
-             (player.currentTitle !== "" || player.isPlaying)
-
-    Behavior on height {
-        NumberAnimation {
-            duration: 180
-            easing.type: Easing.OutQuad
-        }
-    }
-
-    Rectangle {
-        id: blurPanel
+    MouseArea {
         anchors.fill: parent
         z: -1
-
-        color: "#CC141414"
-
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#55FFFFFF" }
-            GradientStop { position: 0.5; color: "#22FFFFFF" }
-            GradientStop { position: 1.0; color: "#11000000" }
-        }
-
-        opacity: 0.9
+        onClicked: pageStack.push(Qt.resolvedUrl("../pages/PlayerPage.qml"), {}, PageStackAction.Animated)
     }
 
-    property real progressTarget:
-        player && player.duration > 0
-        ? player.position / player.duration
-        : 0
-
-    property real progressAnim: 0
-    property bool seeking: false
-
-    Behavior on progressAnim {
-        NumberAnimation {
-            duration: 160
-            easing.type: Easing.OutCubic
-        }
-    }
-
-    onProgressTargetChanged: {
-        if (!seeking) {
-            progressAnim = progressTarget
-        }
-    }
-
-    function setProgressInstant(v) {
-        progressAnim = v
-    }
-
-    function formatTime(ms) {
-        if (!ms || ms <= 0) return "0:00"
-
-        var total = Math.floor(ms / 1000)
-        var m = Math.floor(total / 60)
-        var s = total % 60
-
-        return m + ":" + (s < 10 ? "0" + s : s)
-    }
-
+    // --- ВЕРХНИЙ БЛОК: ВОЛНА ПРОГРЕССА ---
     Item {
         id: progressContainer
-
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: root.padding
-        anchors.rightMargin: root.padding
-        anchors.topMargin: 8
-        height: 22
+        anchors.topMargin: 20
+        height: 25
 
         Row {
-            id: barRow
+            id: waveRow
             anchors.left: parent.left
+            anchors.leftMargin: root.sidePadding
             anchors.right: timeLabel.left
-            anchors.rightMargin: root.padding
+            anchors.rightMargin: 15
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: 3
+            clip: true
 
             Repeater {
-                model: 78
-
+                id: waveRepeater
+                model: Math.floor((waveRow.width + waveRow.spacing) / (5 + waveRow.spacing))
                 Rectangle {
                     width: 5
-                    radius: width / 2
+                    radius: 2
+                    property real wave: (Math.sin(index * 0.4) + 1) / 2
+                    height: 4 + (wave * 16)
 
-                    property real indexProgress: index / 78.0
+                    property bool isPast: index / waveRepeater.count < root.currentProgress
 
-                    property real wave:
-                        (Math.sin(index * 0.35) + 1) / 2
+                    // Цвета волны в стиле Dark Roast
+                    color: isPast ? root.c_accent_orange : "#3D2E26"
+                    opacity: isPast ? 1.0 : 0.6
 
-                    property real baseHeight: 6 + wave * 10
-
-                    property real stepWidth: 1.0 / 78.0
-
-                    height: baseHeight
-
-                    property int activeIndex:
-                        Math.floor(root.progressAnim / stepWidth)
-
-                    property bool isCurrent:
-                        index === activeIndex
-
-                    property bool isPast:
-                        index < activeIndex
-
-                    property real localFill: 0
-
-                    onIsCurrentChanged: {
-                        if (isCurrent) {
-                            localFill = (root.progressAnim % stepWidth) / stepWidth
-                        } else if (isPast) {
-                            localFill = 1
-                        } else {
-                            localFill = 0
-                        }
-                    }
-
-                    Behavior on localFill {
-                        NumberAnimation {
-                            duration: 120
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    color: Theme.highlightColor
-
-                    opacity:
-                        isPast ? 0.95 :
-                        isCurrent ? (0.2 + localFill * 0.8) :
-                        0.15
-
-                    Behavior on opacity {
-                        NumberAnimation { duration: 120 }
-                    }
+                    Behavior on color { ColorAnimation { duration: 200 } }
                 }
             }
         }
 
         Label {
             id: timeLabel
-
             anchors.right: parent.right
+            anchors.rightMargin: root.sidePadding
             anchors.verticalCenter: parent.verticalCenter
-
-            text: (player ? formatTime(player.position) : "0:00")
-                  + " / "
-                  + (player ? formatTime(player.duration) : "0:00")
-
-            font.pixelSize: Theme.fontSizeExtraSmall
-            color: Theme.secondaryColor
+            text: formatTime(player.position)
+            color: root.c_accent_orange
+            font.pixelSize: Theme.fontSizeTiny
+            font.bold: true
         }
 
         MouseArea {
-            anchors.fill: parent
-
-            onPressed: {
-                seeking = true
-            }
-
-            onPositionChanged: {
-                if (pressed && player && player.duration > 0) {
-                        var pos = mouse.x / width * player.duration
-                        progressAnim = pos / player.duration
-                    }
-            }
-
-            onReleased: {
-                if (player && player.duration > 0) {
-                        var pos = mouse.x / width * player.duration
-                        player.seek(pos)
-                    }
-                    seeking = false
-            }
-
-            onClicked: {
-                if (player && player.duration > 0) {
-                    var pos = mouse.x / width * player.duration
-                    player.seek(pos)
-                }
-            }
+            anchors.fill: waveRow
+            onClicked: if (player && player.duration > 0) player.seek((mouse.x / width) * player.duration)
         }
     }
 
-    Image {
-        id: coverArea
-
+    // --- НИЖНИЙ БЛОК: ИНФО + УПРАВЛЕНИЕ ---
+    Item {
+        anchors.top: progressContainer.bottom
+        anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.leftMargin: root.padding
-
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 6
-
-        width: 50
-        height: 50
-
-        fillMode: Image.PreserveAspectCrop
-        smooth: true
-
-        source: player && player.currentCoverUrl
-                ? player.currentCoverUrl
-                : "image://theme/icon-m-music"
-    }
-
-    Column {
-        id: trackInfo
-
-        anchors.left: coverArea.right
-        anchors.leftMargin: root.padding
-
-        anchors.right: controlsArea.left
-        anchors.rightMargin: root.padding
-
-        anchors.verticalCenter: coverArea.verticalCenter
-
-        spacing: 2
-
-        Label {
-            width: parent.width
-
-            text: player && player.currentTitle
-               ? player.currentTitle
-               : qsTr("Нет трека")
-
-            truncationMode: TruncationMode.Fade
-            font.pixelSize: Theme.fontSizeMedium
-            font.bold: true
-            color: Theme.primaryColor
-        }
-
-        Label {
-            width: parent.width
-
-            text: player && player.currentArtist
-                  ? player.currentArtist
-                  : ""
-
-            truncationMode: TruncationMode.Fade
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.secondaryColor
-        }
-    }
-
-    Row {
-        id: controlsArea
-
         anchors.right: parent.right
-        anchors.rightMargin: root.padding + 8
-        anchors.verticalCenter: coverArea.verticalCenter
-        z: 1
+        anchors.margins: root.sidePadding
+        anchors.topMargin: 5
 
-        spacing: root.controlsSpacing
+        // Обложка
+        Rectangle {
+            id: coverContainer
+            width: 56; height: 56
+            radius: 14
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            color: "#000000"
+            clip: true
 
-        IconButton {
-            width:18
-            height:18
+            Image {
+                anchors.fill: parent
+                source: player && player.currentCoverUrl ? player.currentCoverUrl : "image://theme/icon-m-music"
+                fillMode: Image.PreserveAspectCrop
+                smooth: true
+            }
+        }
 
-            property int playbackMode: !player.shuffle && !player.repeat ? 0
-                                       : player.shuffle ? 1
-                                       : 2
+        // Текст трека (Укрупненный)
+        Column {
+            id: trackText
+            anchors.left: coverContainer.right
+            anchors.leftMargin: 18
+            anchors.right: controls.left
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
 
-            icon.source: playbackMode ===0 ? "image://theme/icon-m-transfer"
-                                           : playbackMode ===1 ? "image://theme/icon-m-shuffle"
-                                                               : "image://theme/icon-m-repeat"
+            Label {
+                width: parent.width
+                text: player.currentTitle || qsTr("Нет трека")
+                color: c_text_gold
+                font.bold: true
+                font.pixelSize: Theme.fontSizeMedium // Больше читаемости
+                elide: Text.ElideRight
+            }
+            Label {
+                width: parent.width
+                text: player.currentArtist || ""
+                color: "#8E7A6D"
+                font.pixelSize: Theme.fontSizeExtraSmall
+                elide: Text.ElideRight
+            }
+        }
 
-            icon.color: playbackMode !==0 ? Theme.highlightColor : Theme.secondaryColor
-            opacity:0.9
+        // Кнопки управления
+        Row {
+            id: controls
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
 
-            onClicked: {
-                if (playbackMode ===0) {
-                    player.shuffle = true
-                    player.repeat = false
-                } else if (playbackMode ===1) {
-                    player.shuffle = false
-                player.repeat = true
-                } else {
-                    player.shuffle = false
-                    player.repeat = false
+            IconButton {
+                width: 44; height: 44
+                icon.source: player.shuffle ? "image://theme/icon-m-shuffle" : "image://theme/icon-m-repeat"
+                icon.palette.primaryColor: (player.shuffle || player.repeat) ? c_accent_orange : "#6D5B50"
+                onClicked: {
+                    if (player.shuffle) { player.shuffle = false; player.repeat = true; }
+                    else if (player.repeat) { player.repeat = false; }
+                    else { player.shuffle = true; }
                 }
             }
 
-             scale: pressed ?0.88 :1.0
-
-            Behavior on scale {
-                NumberAnimation { duration:70 }
-            }
-        }
-
-        IconButton {
-            width:18
-            height:18
-
-            icon.source: "image://theme/icon-m-previous"
-            icon.color: Theme.secondaryColor
-            opacity: 0.9
-
-            onClicked: player.playPrevious()
-
-            scale: pressed ? 0.88 : 1.0
-
-            Behavior on scale {
-                NumberAnimation { duration: 70 }
-            }
-        }
-
-        IconButton {
-            width: 18
-            height: 18
-
-            icon.source: player.isPlaying
-                         ? "image://theme/icon-m-pause"
-                         : "image://theme/icon-m-play"
-
-            icon.color: Theme.secondaryColor
-            opacity: 1.0
-
-            onClicked: player.isPlaying ? player.pause() : player.play()
-
-            scale: pressed ? 0.88 : 1.0
-
-            Behavior on scale {
-                NumberAnimation { duration: 70 }
-            }
-        }
-
-        IconButton {
-            width:18
-            height:18
-
-            icon.source: "image://theme/icon-m-next"
-            icon.color: Theme.secondaryColor
-            opacity:0.9
-
-            onClicked: player.playNext()
-
-            scale: pressed ?0.88 :1.0
-
-            Behavior on scale {
-                NumberAnimation { duration:70 }
-            }
-        }
-
-        IconButton {
-            width:18
-            height:18
-            visible: player && player.currentTrackId !== "" && player.currentSource === "jamendo" && !fileDownloader.isDownloaded(player.currentTrackId)
-            icon.source: "image://theme/icon-m-download"
-            icon.color: Theme.highlightColor
-            opacity:0.9
-
-            onClicked: {
-                if (player.currentUrl !== "") {
-                    fileDownloader.downloadTrack(player.currentUrl, player.currentTrackId, player.currentArtist, player.currentTitle, player.currentCoverUrl)
-                }
+            IconButton {
+                width: 44; height: 44
+                icon.source: "image://theme/icon-m-previous"
+                icon.palette.primaryColor: c_text_gold
+                onClicked: player.playPrevious()
             }
 
-            scale: pressed ?0.88 :1.0
-            Behavior on scale {
-                NumberAnimation { duration:70 }
+            IconButton {
+                width: 54; height: 54 // Самая большая кнопка
+                icon.source: player.isPlaying ? "image://theme/icon-m-pause" : "image://theme/icon-m-play"
+                icon.palette.primaryColor: c_accent_light
+                onClicked: player.isPlaying ? player.pause() : player.play()
+            }
+
+            IconButton {
+                width: 44; height: 44
+                icon.source: "image://theme/icon-m-next"
+                icon.palette.primaryColor: c_text_gold
+                onClicked: player.playNext()
             }
         }
+    }
 
- }
-    MouseArea {
-        anchors.fill: parent
-        z: 0
-        onClicked: {
-            pageStack.push(Qt.resolvedUrl("../pages/PlayerPage.qml"), {}, PageStackAction.Animated)
-        }
+    function formatTime(ms) {
+        if (!ms || ms <= 0) return "0:00"
+        var total = Math.floor(ms / 1000)
+        var m = Math.floor(total / 60)
+        var s = total % 60
+        return m + ":" + (s < 10 ? "0" + s : s)
     }
 }

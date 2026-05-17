@@ -147,6 +147,34 @@
     </message>
 </context>
 <context>
+    <name>PlayerPage</name>
+    <message>
+        <location filename="../qml/pages/PlayerPage.qml" line="43"/>
+        <source>Похожие треки</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlayerPage.qml" line="47"/>
+        <source>Текст песни</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlayerPage.qml" line="51"/>
+        <source>Информация</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlayerPage.qml" line="62"/>
+        <source>Сейчас играет</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlayerPage.qml" line="101"/>
+        <source>Нет трека</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PlaylistPage</name>
     <message>
         <location filename="../qml/pages/PlaylistPage.qml" line="20"/>
