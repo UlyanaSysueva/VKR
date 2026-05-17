@@ -6,20 +6,29 @@ Page {
     id: libraryPage
     allowedOrientations: Orientation.All
 
+    // Ссылка на глобальное состояние из ApplicationWindow
+    readonly property bool isDark: appWindow.isDark
+
     /*
-        ==========
-        PALETTE (Dark Roast Premium)
-        ==========
+    ==========
+    ПАЛИТРА (Устраняем системную синеву)
+    ==========
     */
-    property bool isDarkTheme: true
-    readonly property color c_bgTop: "#261A14"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_cardTop: "#2B211C"
-    readonly property color c_cardBottom: "#171210"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_accentSoft: "#C58B56"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#BDAA99"
+    palette {
+        highlightColor: c_accent
+        highlightBackgroundColor: c_accent
+        // Это свойство отвечает за цвет иконок при нажатии в Silica-компонентах
+        primaryColor: c_textPrimary
+    }
+
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_cardTop: appWindow.c_cardTop
+    readonly property color c_cardBottom: appWindow.c_cardBottom
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_accentSoft: appWindow.c_accentSoft
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
 
     // Глубокий фон
     Rectangle {
@@ -28,6 +37,7 @@ Page {
             GradientStop { position: 0.0; color: c_bgTop }
             GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
     // Мягкое свечение
@@ -38,7 +48,7 @@ Page {
         anchors.top: parent.top
         anchors.topMargin: -width * 0.45
         color: c_accent
-        opacity: 0.07
+        opacity: isDark ? 0.07 : 0.12
         smooth: true
     }
 
@@ -51,6 +61,20 @@ Page {
         header: Item {
             width: listView.width
             height: 200
+
+            IconButton {
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                anchors.top: parent.top
+                anchors.topMargin: 20
+                icon.source: isDark ? Qt.resolvedUrl("../icons/icon-m-sun.svg") : Qt.resolvedUrl("../icons/icon-m-moon.svg")
+
+                // ФИКС: Явно задаем цвет и отключаем системное подсвечивание
+                icon.color: down ? c_textPrimary : c_accent
+
+                onClicked: appWindow.isDark = !appWindow.isDark
+            }
+
             Column {
                 anchors.left: parent.left
                 anchors.leftMargin: 34
@@ -85,105 +109,94 @@ Page {
             highlightedColor: "transparent"
 
             Rectangle {
+                anchors.fill: cardContainer
+                anchors.topMargin: 4
+                radius: 32
+                color: Qt.rgba(0, 0, 0, 0.1)
+                visible: !isDark
+            }
+
+            Rectangle {
                 id: cardContainer
                 width: parent.width - 40
                 height: 128
                 anchors.centerIn: parent
                 radius: 32
+                color: isDark ? "transparent" : "#FFFFFF"
+
                 gradient: Gradient {
                     GradientStop {
                         position: 0.0
-                        color: delegateItem.highlighted ? "#45342A" : c_cardTop
+                        color: delegateItem.highlighted
+                               ? (isDark ? "#45342A" : "#F0F0F0")
+                               : c_cardTop
                     }
                     GradientStop {
                         position: 1.0
-                        color: delegateItem.highlighted ? "#2A1E18" : c_cardBottom
+                        color: delegateItem.highlighted
+                               ? (isDark ? "#2A1E18" : "#E8D8CA")
+                               : c_cardBottom
                     }
                 }
-                border.width: 1
-                border.color: delegateItem.highlighted ? c_accent : Qt.rgba(255, 255, 255, 0.06)
 
-                // Плавная анимация смены цветов
-                Behavior on border.color { ColorAnimation { duration: 100 } }
+                border.width: isDark ? 1 : 0
+                border.color: delegateItem.highlighted ? c_accent : Qt.rgba(255, 255, 255, 0.06)
 
                 Item {
                     anchors.fill: parent
 
                     Rectangle {
                         id: iconBackground
-                        width: 80
-                        height: 80
-                        radius: 26
-                        anchors.left: parent.left
-                        anchors.leftMargin: 24
+                        width: 80; height: 80; radius: 26
+                        anchors.left: parent.left; anchors.leftMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
                         gradient: Gradient {
-                            GradientStop {
-                                position: 0.0
-                                color: "#3D2D24"
-                            }
-                            GradientStop {
-                                position: 1.0
-                                color: "#251B15"
-                            }
+                            GradientStop { position: 0.0; color: isDark ? "#3D2D24" : "#F6EADF" }
+                            GradientStop { position: 1.0; color: isDark ? "#251B15" : "#E8D8CA" }
                         }
                         Icon {
                             anchors.centerIn: parent
-                            width: 52
-                            height: 52
+                            width: 52; height: 52
                             source: model.icon
-                            palette {
-                                primaryColor: delegateItem.highlighted ? c_textPrimary : c_accentSoft
-                                highlightColor: delegateItem.highlighted ? c_textPrimary : c_accentSoft
-                            }
+
+                            // ФИКС: Используем c_textPrimary при нажатии, чтобы не было синего
                             color: delegateItem.highlighted ? c_textPrimary : c_accentSoft
                         }
                     }
 
                     Column {
-                        anchors.left: iconBackground.right
-                        anchors.leftMargin: 24
-                        anchors.right: chevron.left
-                        anchors.rightMargin: 16
+                        anchors.left: iconBackground.right; anchors.leftMargin: 24
+                        anchors.right: chevron.left; anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
                         Label {
                             width: parent.width
                             text: model.name
-                            font.pixelSize: 30
-                            font.bold: true
+                            font.pixelSize: 30; font.bold: true
                             color: c_textPrimary
-                            truncationMode: TruncationMode.Fade
                         }
                         Label {
                             width: parent.width
                             text: model.desc
                             font.pixelSize: 18
                             color: delegateItem.highlighted ? c_textPrimary : c_textSecondary
-                            truncationMode: TruncationMode.Fade
                         }
                     }
 
                     Rectangle {
                         id: chevron
-                        width: 80
-                        height: 80
-                        radius: 26
-                        anchors.right: parent.right
-                        anchors.rightMargin: 24
+                        width: 80; height: 80; radius: 26
+                        anchors.right: parent.right; anchors.rightMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Qt.rgba(0, 0, 0, 0.2)
-                        border.width: 1
+                        color: isDark ? Qt.rgba(0, 0, 0, 0.2) : Qt.rgba(0, 0, 0, 0.05)
+                        border.width: isDark ? 1 : 0
                         border.color: delegateItem.highlighted ? c_accent : "#15FFFFFF"
                         Icon {
                             anchors.centerIn: parent
                             source: "image://theme/icon-m-right"
-                            width: 52
-                            height: 52
-                            palette {
-                                primaryColor: delegateItem.highlighted ? c_accent : c_textSecondary
-                                highlightColor: delegateItem.highlighted ? c_accent : c_textSecondary
-                            }
+                            width: 52; height: 52
+
+                            // ФИКС: Здесь тоже явно подменяем цвет
                             color: delegateItem.highlighted ? c_accent : c_textSecondary
                         }
                     }

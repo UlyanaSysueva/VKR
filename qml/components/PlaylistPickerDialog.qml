@@ -6,26 +6,35 @@ Dialog {
 
     property var track: null
 
-    // --- СИНХРОНИЗАЦИЯ ПАЛИТРЫ (Зачистка синевы) ---
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
+
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_cardTop: appWindow.c_cardTop
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+
+    // --- СИНХРОНИЗАЦИЯ ПАЛИТРЫ (Зачистка системной синевы) ---
     palette {
-        highlightColor: Qt.rgba(165/255, 106/255, 58/255, 0.15) // Наш медный c_accent
-        highlightBackgroundColor: "#1A1411" // Наш c_surface
-        primaryColor: "#F5E9DE" // c_textPrimary
+        highlightColor: c_accent
+        highlightBackgroundColor: isDark ? c_cardTop : "#FFFFFF"
+        primaryColor: c_textPrimary
     }
 
-    // --- ФИРМЕННАЯ ПАЛИТРА ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#120D0A"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F5E9DE"
-    readonly property color c_surface: "#1A1411"
-
+    // Фоновый градиент всего диалога
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0.0; color: root.c_bgTop }
             GradientStop { position: 1.0; color: root.c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
     SilicaListView {
@@ -36,7 +45,7 @@ Dialog {
 
         header: Item {
             width: parent.width
-            height: 140
+            height: 160
 
             Column {
                 anchors.left: parent.left
@@ -58,6 +67,7 @@ Dialog {
                     color: c_accent
                     width: listView.width - Theme.paddingLarge * 2
                     truncationMode: TruncationMode.Fade
+                    opacity: 0.9
                 }
             }
         }
@@ -65,26 +75,37 @@ Dialog {
         delegate: BackgroundItem {
             id: delegateItem
             width: parent.width
-            height: 110
+            height: 120
 
-            // ФИКС: Убираем системную синюю заливку фона
+            // Убираем системную заливку, чтобы использовать нашу кастомную карточку
             highlightedColor: "transparent"
 
             property int playlistId: playlistManager.playlistIds[index]
 
+            // Динамическая карточка плейлиста
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: Theme.paddingSmall
                 anchors.leftMargin: Theme.paddingLarge
                 anchors.rightMargin: Theme.paddingLarge
-                radius: 20
-                // Используем наш медный оттенок для подсветки карточки
-                color: delegateItem.highlighted ? Qt.rgba(165/255, 106/255, 58/255, 0.15) : c_surface
+                radius: 25
 
-                border.width: delegateItem.highlighted ? 1.5 : 0
-                border.color: c_accent
+                // В светлой теме — белая карточка, в темной — в цвет сурфейса
+                color: {
+                    if (delegateItem.highlighted) {
+                        return Qt.lighter(c_accent, 1.8) // Легкий отблеск при нажатии
+                    }
+                    return isDark ? c_cardTop : "#FFFFFF"
+                }
 
-                Behavior on color { ColorAnimation { duration: 100 } }
+                border.width: delegateItem.highlighted ? 2 : 1
+                border.color: delegateItem.highlighted ? c_accent : (isDark ? "#15FFFFFF" : "#10000000")
+
+                // Мягкая тень для светлой темы
+                layer.enabled: !isDark
+                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
+
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
 
             Row {
@@ -93,11 +114,17 @@ Dialog {
                 anchors.rightMargin: Theme.paddingLarge * 2
                 spacing: 25
 
+                // Иконка плейлиста
+                Icon {
+                    source: "image://theme/icon-m-file-audio"
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: delegateItem.highlighted ? c_accent : c_textSecondary
+                }
+
                 Label {
                     text: modelData
                     anchors.verticalCenter: parent.verticalCenter
-                    // Гарантируем, что текст остается в кремовых тонах
-                    color: delegateItem.highlighted ? c_textPrimary : "#E8D8CA"
+                    color: delegateItem.highlighted ? c_accent : c_textPrimary
                     font.pixelSize: Theme.fontSizeMedium
                     truncationMode: TruncationMode.Fade
                     width: parent.width - 120
@@ -112,6 +139,7 @@ Dialog {
             }
         }
 
+        // Полоса прокрутки в цвет акцента
         VerticalScrollDecorator { color: c_accent }
     }
 }

@@ -6,43 +6,52 @@ Page {
     id: playlistPage
     allowedOrientations: Orientation.All
 
-    // --- СИНХРОНИЗАЦИЯ ПАЛИТРЫ (как в LocalMusicPage) ---
-    palette {
-        highlightDimmerColor: Qt.rgba(0, 0, 0, 0.6)
-        highlightColor: Qt.rgba(165/255, 106/255, 58/255, 0.15) // Медный c_accent с прозрачностью
-        highlightBackgroundColor: "#1A1411" // Наш c_surface
-    }
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
 
-    // --- ПАЛИТРА (Концепт "Медный матовый") ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_surface: "#1A1411"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#8E7A6D"
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_surface: appWindow.c_cardTop
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+
+    // Синхронизация палитры Silica (убираем синеву)
+    palette {
+        highlightColor: c_accent
+        highlightBackgroundColor: isDark ? c_surface : "#FFFFFF"
+        primaryColor: c_textPrimary
+    }
 
     property var currentTrackId: player ? (player.currentTrackId || "") : ""
 
+    // Основной фон страницы
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: playlistPage.c_bgTop }
-            GradientStop { position: 1.0; color: playlistPage.c_bgBottom }
+            GradientStop { position: 0.0; color: c_bgTop }
+            GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // Ручной диммер для контекстного меню (копируем логику из LocalMusicPage)
+    // Ручной диммер для контекстного меню
     Rectangle {
         id: manualDimmer
         anchors.fill: parent
         color: "#000000"
-        opacity: listView.contextMenuOpen ? 0.6 : 0.0
+        // В светлой теме делаем диммер чуть прозрачнее, чтобы не было резкого контраста
+        opacity: listView.contextMenuOpen ? (isDark ? 0.6 : 0.3) : 0.0
         visible: opacity > 0
         z: 5
         Behavior on opacity { FadeAnimation {} }
     }
 
-    // Атмосферное свечение
+    // Атмосферное свечение сверху
     Rectangle {
         width: parent.width * 1.2; height: width
         anchors.horizontalCenter: parent.horizontalCenter
@@ -50,7 +59,7 @@ Page {
         anchors.topMargin: -width * 0.45
         radius: width / 2
         color: c_accent
-        opacity: 0.08
+        opacity: isDark ? 0.08 : 0.12
         smooth: true
     }
 
@@ -79,20 +88,20 @@ Page {
                     text: playlistManager.currentPlaylistName || qsTr("Сплав мелодий")
                     font.pixelSize: 42
                     font.bold: true
-                    color: playlistPage.c_textPrimary
+                    color: c_textPrimary
                     elide: Text.ElideRight
                     width: parent.width
                 }
                 Label {
                     text: qsTr("В этой подборке: %1 треков").arg(listView.count)
                     font.pixelSize: 18
-                    color: playlistPage.c_accent
+                    color: c_accent
                 }
             }
         }
 
         delegate: TrackDelegate {
-            // Теперь эти свойства будут подхватывать обновленную palette страницы
+            // Убираем стандартную синюю заливку
             highlightedColor: "transparent"
 
             track: {

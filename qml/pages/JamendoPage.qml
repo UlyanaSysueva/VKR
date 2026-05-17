@@ -6,14 +6,27 @@ Page {
     id: jamendoPage
     allowedOrientations: Orientation.All
 
-    // --- ПАЛИТРА (Концепт "Медный матовый") ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_surface: "#1A1411"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#8E7A6D"
-    readonly property color c_divider: "#2E231D"
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
+
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_surface: appWindow.c_cardTop
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+    readonly property color c_divider: isDark ? "#2E231D" : "#E8D8CA"
+
+    // Синхронизация системных цветов (убираем синеву Silica)
+    palette {
+        highlightColor: c_accent
+        highlightBackgroundColor: isDark ? c_surface : "#FFFFFF"
+        primaryColor: c_textPrimary
+    }
 
     property var currentTrackId: player ? (player.currentTrackId || "") : ""
     property string apiError: ""
@@ -26,19 +39,33 @@ Page {
     property bool hasMore: true
     property bool loadingMore: false
 
+    // Основной фон страницы
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: jamendoPage.c_bgTop }
-            GradientStop { position: 1.0; color: jamendoPage.c_bgBottom }
+            GradientStop { position: 0.0; color: c_bgTop }
+            GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
+    }
+
+    // Мягкое атмосферное свечение сверху
+    Rectangle {
+        width: parent.width * 1.2; height: width
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: -width * 0.45
+        radius: width / 2
+        color: c_accent
+        opacity: isDark ? 0.08 : 0.12
+        smooth: true
     }
 
     SilicaListView {
         id: listView
         anchors.fill: parent
         clip: true
-        spacing: 12 // Чуть плотнее для стиля
+        spacing: 12
         model: jamendoTracksModel
 
         header: Item {
@@ -54,18 +81,22 @@ Page {
                     text: qsTr("Jamendo")
                     font.pixelSize: 42
                     font.bold: true
-                    color: jamendoPage.c_textPrimary
+                    color: c_textPrimary
                 }
 
-                // КРАСИВОЕ ПОЛЕ ПОИСКА
+                // КРАСИВОЕ ПОЛЕ ПОИСКА (Адаптивное)
                 Rectangle {
                     id: searchContainer
                     width: parent.width
                     height: 80
                     radius: 20
-                    color: jamendoPage.c_surface
+                    color: isDark ? c_surface : "#F5E9DE"
                     border.width: 1
-                    border.color: searchField.activeFocus ? jamendoPage.c_accent : jamendoPage.c_divider
+                    border.color: searchField.activeFocus ? c_accent : c_divider
+
+                    // Тень для поиска в светлой теме
+                    layer.enabled: !isDark
+                    layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
 
                     TextField {
                         id: searchField
@@ -75,14 +106,10 @@ Page {
                         textLeftMargin: 30
                         textRightMargin: 30
                         placeholderText: qsTr("Поиск музыки...")
-                        color: jamendoPage.c_textPrimary
-                        placeholderColor: jamendoPage.c_textSecondary
+                        color: c_textPrimary
+                        placeholderColor: c_textSecondary
                         font.pixelSize: Theme.fontSizeMedium
-                        Component.onCompleted: {
-                            if (textEditor) {
-                                textEditor.verticalAlignment = Text.AlignVCenter
-                            }
-                        }
+
                         background: null
                         labelVisible: false
 
@@ -93,9 +120,10 @@ Page {
                             searchDebounceTimer.restart()
                         }
                     }
+
                     Timer {
                         id: searchDebounceTimer
-                        interval: 500 // Ждем 500 мс после окончания ввода
+                        interval: 500
                         repeat: false
                         property string pendingQuery: ""
                         onTriggered: {
@@ -119,109 +147,123 @@ Page {
         }
 
         delegate: ListItem {
-                    id: trackCard
-                    contentHeight: 110
-                    width: listView.width
+            id: trackCard
+            contentHeight: 110
+            width: listView.width
+            highlightedColor: "transparent"
 
-                    // Контекстное меню теперь привязано правильно
-                    menu: ContextMenu {
-                        MenuItem {
-                            text: qsTr("Информация")
-                            onClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": model })
-                        }
-                        MenuItem {
-                            text: qsTr("Похожие треки")
-                            onClicked: pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": model })
-                        }
-                        MenuItem {
-                            text: qsTr("Добавить в плейлист")
-                            onClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": model })
-                        }
-                    }
+            menu: ContextMenu {
+                MenuItem {
+                    text: qsTr("Информация")
+                    onClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": model })
+                }
+                MenuItem {
+                    text: qsTr("Похожие треки")
+                    onClicked: pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": model })
+                }
+                MenuItem {
+                    text: qsTr("Добавить в плейлист")
+                    onClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": model })
+                }
+            }
+
+            Rectangle {
+                id: cardContent
+                width: parent.width - 40
+                height: 100
+                radius: 24
+                anchors.centerIn: parent
+
+                // Адаптивная заливка карточки
+                color: {
+                    if (trackCard.highlighted) return isDark ? "#251D18" : "#F5EADF"
+                    return isDark ? c_surface : "#FFFFFF"
+                }
+
+                border.width: 1
+                border.color: model.trackId === currentTrackId ? c_accent : (isDark ? "#15FFFFFF" : "#10000000")
+
+                // Тень для светлой темы
+                layer.enabled: !isDark
+                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#08000000'; verticalOffset: 4 }", parent)
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 20
 
                     Rectangle {
-                        id: cardContent
-                        width: parent.width - 40
-                        height: 100
-                        radius: 24
-                        anchors.centerIn: parent
-                        color: trackCard.highlighted ? "#251D18" : jamendoPage.c_surface
-
-                        border.width: 1
-                        border.color: model.trackId === currentTrackId ? jamendoPage.c_accent : "#15FFFFFF"
-
-                        Row {
+                        width: 70; height: 70
+                        radius: 14
+                        color: isDark ? "#0F0B09" : "#E5D5C8"
+                        anchors.verticalCenter: parent.verticalCenter
+                        clip: true
+                        Image {
                             anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            spacing: 20
-
-                            Rectangle {
-                                width: 70; height: 70
-                                radius: 14
-                                color: "#120D0A"
-                                anchors.verticalCenter: parent.verticalCenter
-                                clip: true
-                                Image {
-                                    anchors.fill: parent
-                                    source: model.coverUrl ? model.coverUrl : "image://theme/icon-m-music"
-                                    fillMode: Image.PreserveAspectCrop
-                                }
-                            }
-
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 160
-                                spacing: 4
-
-                                Label {
-                                    text: model.title
-                                    font.pixelSize: 26
-                                    font.bold: model.trackId === currentTrackId
-                                    color: model.trackId === currentTrackId ? jamendoPage.c_accent : jamendoPage.c_textPrimary
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                }
-
-                                Label {
-                                    text: model.artist
-                                    font.pixelSize: 18
-                                    color: jamendoPage.c_textSecondary
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            IconButton {
-                                id: downloadBtn
-                                anchors.verticalCenter: parent.verticalCenter
-                                // Проверка через свойство модели или downloader
-                                property bool isDownloaded: fileDownloader.isDownloaded(model.trackId)
-                                icon.source: isDownloaded ? "image://theme/icon-m-acknowledge" : "image://theme/icon-m-download"
-                                icon.palette.primaryColor: isDownloaded ? jamendoPage.c_accent : jamendoPage.c_textSecondary
-                                enabled: !isDownloaded
-                                onClicked: {
-                                    fileDownloader.downloadTrack(model.url, model.trackId, model.artist, model.title, model.coverUrl)
-                                }
-                            }
+                            source: model.coverUrl ? model.coverUrl : "image://theme/icon-m-music"
+                            fillMode: Image.PreserveAspectCrop
                         }
                     }
 
-                    onClicked: {
-                        if (player.currentTrackId === model.trackId && player.isPlaying) {
-                            player.pause()
-                        } else {
-                            player.playTrackAt(index)
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 160
+                        spacing: 4
+
+                        Label {
+                            text: model.title
+                            font.pixelSize: 26
+                            font.bold: model.trackId === currentTrackId
+                            color: model.trackId === currentTrackId ? c_accent : c_textPrimary
+                            width: parent.width
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            text: model.artist
+                            font.pixelSize: 18
+                            color: c_textSecondary
+                            width: parent.width
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    IconButton {
+                        id: downloadBtn
+                        anchors.verticalCenter: parent.verticalCenter
+                        property bool isDownloaded: fileDownloader.isDownloaded(model.trackId)
+                        icon.source: isDownloaded ? "image://theme/icon-m-acknowledge" : "image://theme/icon-m-download"
+                        icon.color: isDownloaded ? c_accent : c_textSecondary
+                        enabled: !isDownloaded
+                        onClicked: {
+                            fileDownloader.downloadTrack(model.url, model.trackId, model.artist, model.title, model.coverUrl)
                         }
                     }
                 }
-        footer: Item {
-            width: listView.width
-            height: loadingMore ? Theme.itemSizeLarge : 140 // Чтобы нижний бар не перекрывал список
-            BusyIndicator { anchors.centerIn: parent; running: loadingMore; size: BusyIndicatorSize.Small }
+            }
+
+            onClicked: {
+                if (player.currentTrackId === model.trackId && player.isPlaying) {
+                    player.pause()
+                } else {
+                    player.playTrackAt(index)
+                }
+            }
         }
 
-        VerticalScrollDecorator {}
+        footer: Item {
+            width: listView.width
+            height: loadingMore ? Theme.itemSizeLarge : 140
+            BusyIndicator {
+                anchors.centerIn: parent
+                running: loadingMore
+                size: BusyIndicatorSize.Small
+                palette.highlightColor: c_accent
+            }
+        }
+
+        VerticalScrollDecorator { color: c_accent }
 
         onContentYChanged: {
             if (loadingMore || !hasMore || jamendoApi.loading || jamendoTracksModel.count === 0) return
@@ -231,7 +273,6 @@ Page {
 
     ListModel { id: jamendoTracksModel }
 
-    // ЛОГИКА API (Без изменений, только фикс индикатора)
     Connections {
         target: jamendoApi
         onTracksReceived: {
@@ -265,79 +306,79 @@ Page {
         jamendoApi.getTracksOffset(0, initialLimit)
     }
 
-    BottomPlayerBar { id: bottomBar; anchors.bottom: parent.bottom }
-    // --- СИСТЕМА УВЕДОМЛЕНИЙ В НАШЕМ СТИЛЕ ---
+    BottomPlayerBar { id: bottomBar; anchors.bottom: parent.bottom; z: 10 }
 
-        property string toastMessage: ""
+    /* ==========
+       СИСТЕМА УВЕДОМЛЕНИЙ (Toast)
+       ==========
+    */
+    property string toastMessage: ""
 
-        Connections {
-            onDownloadFinished: {
-                toastMessage = qsTr("Трек успешно сохранен")
-                toastTimer.restart()
-            }
-            onDownloadError: {
-                toastMessage = qsTr("Ошибка при загрузке")
-                toastTimer.restart()
-            }
+    Connections {
+        target: fileDownloader
+        onDownloadFinished: {
+            toastMessage = qsTr("Трек успешно сохранен")
+            toastTimer.restart()
         }
-
-        // Всплывающее уведомление (Toast)
-        Rectangle {
-            id: toastPopup
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: bottomBar.top
-            anchors.bottomMargin: 20
-
-            width: toastLabel.width + 60
-            height: 70
-            radius: 35
-
-            // Матовый темный фон с медной обводкой
-            color: "#E61A1411" // Немного прозрачности
-            border.color: jamendoPage.c_accent
-            border.width: 1
-
-            opacity: toastMessage !== "" ? 1.0 : 0.0
-            scale: toastMessage !== "" ? 1.0 : 0.8
-            visible: opacity > 0
-
-            Behavior on opacity { FadeAnimation {} }
-            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-
-            Row {
-                anchors.centerIn: parent
-                spacing: 15
-
-                // Иконка статуса (можно менять в зависимости от текста, если нужно)
-                Icon {
-                    source: "image://theme/icon-s-cloud-download"
-                    color: jamendoPage.c_accent
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Label {
-                    id: toastLabel
-                    text: toastMessage
-                    color: jamendoPage.c_textPrimary
-                    font.pixelSize: Theme.fontSizeSmall
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
+        onDownloadError: {
+            toastMessage = qsTr("Ошибка при загрузке")
+            toastTimer.restart()
         }
+    }
 
-        Timer {
-            id: toastTimer
-            interval: 3000
-            onTriggered: toastMessage = ""
-        }
+    Rectangle {
+        id: toastPopup
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: bottomBar.top
+        anchors.bottomMargin: 20
 
-        // Индикатор первичной загрузки (BusyIndicator) в центре
-        BusyIndicator {
+        width: toastLabel.width + 80
+        height: 75
+        radius: 37.5
+
+        // Адаптивный фон уведомления
+        color: isDark ? Qt.rgba(26/255, 20/255, 17/255, 0.95) : Qt.rgba(245/255, 233/255, 222/255, 0.95)
+        border.color: c_accent
+        border.width: 1
+
+        opacity: toastMessage !== "" ? 1.0 : 0.0
+        scale: toastMessage !== "" ? 1.0 : 0.8
+        visible: opacity > 0
+
+        Behavior on opacity { FadeAnimation {} }
+        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+
+        Row {
             anchors.centerIn: parent
-            running: jamendoApi.loading && jamendoTracksModel.count === 0
-            size: BusyIndicatorSize.Large
-            // В Sailfish нельзя напрямую менять цвет BusyIndicator,
-            // но мы можем наложить легкий цветной фильтр через палитру
-            palette.highlightColor: jamendoPage.c_accent
+            spacing: 15
+
+            Icon {
+                source: "image://theme/icon-s-cloud-download"
+                color: c_accent
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Label {
+                id: toastLabel
+                text: toastMessage
+                color: c_textPrimary
+                font.pixelSize: Theme.fontSizeSmall
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
+    }
+
+    Timer {
+        id: toastTimer
+        interval: 3000
+        onTriggered: toastMessage = ""
+    }
+
+    // Индикатор первичной загрузки
+    BusyIndicator {
+        anchors.centerIn: parent
+        running: jamendoApi.loading && jamendoTracksModel.count === 0
+        size: BusyIndicatorSize.Large
+        palette.highlightColor: c_accent
+    }
 }

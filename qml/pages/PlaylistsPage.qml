@@ -6,40 +6,60 @@ Page {
     id: playlistsPage
     allowedOrientations: Orientation.All
 
-    // --- ПАЛИТРА ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_surface: "#1A1411"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#8E7A6D"
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
+
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_surface: appWindow.c_cardTop
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+    readonly property color c_divider: isDark ? "#2E231D" : "#E8D8CA"
+
+    // Синхронизация палитры Silica (убираем синеву)
+    palette {
+        highlightColor: c_accent
+        highlightBackgroundColor: isDark ? c_surface : "#FFFFFF"
+        primaryColor: c_textPrimary
+    }
 
     property int editingIndex: -1
     property bool menuOpen: false
     property int selectedPlaylistIndex: -1
 
+    // Основной фон страницы
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0.0; color: c_bgTop }
             GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // Фоновое свечение
+    // Мягкое фоновое свечение сверху
     Rectangle {
         width: parent.width * 1.2; height: width
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top; anchors.topMargin: -width * 0.45
-        radius: width / 2; color: c_accent; opacity: 0.08; smooth: true
+        anchors.top: parent.top
+        anchors.topMargin: -width * 0.45
+        radius: width / 2
+        color: c_accent
+        opacity: isDark ? 0.08 : 0.12
+        smooth: true
     }
 
-    // Диммер для меню
+    // Диммер для меню (с адаптивной прозрачностью)
     Rectangle {
         id: menuDimmer
         anchors.fill: parent
         color: "black"
-        opacity: menuOpen ? 0.7 : 0.0
+        opacity: menuOpen ? (isDark ? 0.7 : 0.4) : 0.0
         z: 200
         visible: opacity > 0
         Behavior on opacity { FadeAnimation {} }
@@ -80,7 +100,7 @@ Page {
             id: playlistItem
             height: 110
             width: listView.width
-            highlightedColor: "transparent" // Убираем синюю вспышку
+            highlightedColor: "transparent"
 
             property bool isEditing: index === editingIndex
 
@@ -90,10 +110,19 @@ Page {
                 height: 100
                 radius: 24
                 anchors.centerIn: parent
-                // Кофейная подсветка вместо синей
-                color: playlistItem.highlighted ? "#322620" : c_surface
+
+                // Адаптивный цвет карточки
+                color: {
+                    if (playlistItem.highlighted) return isDark ? "#322620" : "#F5E9DE"
+                    return isDark ? c_surface : "#FFFFFF"
+                }
+
                 border.width: 1
-                border.color: isEditing ? c_accent : (playlistItem.highlighted ? Qt.rgba(165/255, 106/255, 58/255, 0.3) : "#15FFFFFF")
+                border.color: isEditing ? c_accent : (playlistItem.highlighted ? Qt.rgba(165/255, 106/255, 58/255, 0.3) : (isDark ? "#15FFFFFF" : "#10000000"))
+
+                // Тень для светлой темы
+                layer.enabled: !isDark
+                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
 
                 Item {
                     anchors.fill: parent
@@ -136,11 +165,7 @@ Page {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         icon.source: "image://theme/icon-m-more"
-                        // Защита иконки от системной синевы
-                        palette {
-                            primaryColor: playlistItem.highlighted ? c_textPrimary : c_accent
-                            highlightColor: playlistItem.highlighted ? c_textPrimary : c_accent
-                        }
+                        icon.color: playlistItem.highlighted ? c_textPrimary : c_accent
                         opacity: isEditing ? 0.0 : 1.0
                         onClicked: {
                             selectedPlaylistIndex = index
@@ -162,15 +187,19 @@ Page {
         VerticalScrollDecorator { color: c_accent }
     }
 
-    // --- КАСТОМНОЕ МЕНЮ (МЕДНОЕ МАТОВОЕ) ---
+    // --- КАСТОМНОЕ КОНТЕКСТНОЕ МЕНЮ (АДАПТИВНОЕ) ---
     Rectangle {
         id: customMenu
         width: parent.width
         height: menuColumn.height + 60
         z: 210
         y: menuOpen ? parent.height - height : parent.height
-        color: c_surface
+        color: isDark ? c_surface : "#FFFFFF"
         radius: 40
+
+        // Тень для меню в светлой теме
+        layer.enabled: !isDark
+        layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 30; color: '#40000000'; verticalOffset: -10 }", parent)
 
         Rectangle {
             width: parent.width
@@ -178,11 +207,9 @@ Page {
             color: parent.color
             anchors.bottom: parent.bottom
         }
+
         Behavior on y {
-            NumberAnimation {
-                duration: 250
-                easing.type: Easing.OutCubic
-            }
+            NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
         }
 
         Column {
@@ -192,26 +219,20 @@ Page {
             anchors.topMargin: 15
 
             Rectangle {
-                width: 60
-                height: 5
-                radius: 2.5
-                color: "#30FFFFFF"
+                width: 60; height: 5; radius: 2.5
+                color: isDark ? "#30FFFFFF" : "#15000000"
                 anchors.horizontalCenter: parent.horizontalCenter
-                Item {
-                    width: 1
-                    height: 20
-                    anchors.top: parent.bottom
-                }
             }
 
-            // Пункт: Переименовать
+            Item { width: 1; height: 30 }
+
             BackgroundItem {
                 width: parent.width; height: 100
-                highlightedColor: Qt.rgba(165/255, 106/255, 58/255, 0.1)
+                highlightedColor: Qt.rgba(c_accent.r, c_accent.g, c_accent.b, 0.1)
                 Label {
                     text: qsTr("Изменить название")
                     anchors.centerIn: parent
-                    color: parent.highlighted ? c_textPrimary : "#E8D8CA"
+                    color: parent.highlighted ? c_accent : c_textPrimary
                     font.pixelSize: Theme.fontSizeMedium
                 }
                 onClicked: {
@@ -220,15 +241,13 @@ Page {
                 }
             }
 
-            // Пункт: Удалить
             BackgroundItem {
-                width: parent.width
-                height: 100
-                highlightedColor: Qt.rgba(1, 0, 0, 0.1)
+                width: parent.width; height: 100
+                highlightedColor: Qt.rgba(1, 0, 0, 0.05)
                 Label {
                     text: qsTr("Удалить плейлист")
                     anchors.centerIn: parent
-                    color: parent.highlighted ? "#FF4444" : "#BDAA99"
+                    color: parent.highlighted ? "#FF4444" : (isDark ? "#BDAA99" : "#8B0000")
                     font.pixelSize: Theme.fontSizeMedium
                 }
                 onClicked: {
@@ -253,7 +272,7 @@ Page {
         IconButton {
             anchors.centerIn: parent
             icon.source: "image://theme/icon-m-add"
-            palette.primaryColor: "white"
+            icon.color: "white"
             onClicked: {
                 var newName = qsTr("Новый плейлист") + " " + (playlistManager.playlistNames.length + 1)
                 if (playlistManager.createPlaylist(newName)) {

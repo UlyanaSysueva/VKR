@@ -181,6 +181,32 @@ int Player::findTrackIndex(const QString &trackId) const {
 
 
 
+void Player::removeFromQueue(const QString &trackId) {
+    if (trackId.isEmpty()) return;
+
+    int index = findTrackIndex(trackId);
+    if (index < 0) return;
+
+    qDebug() << "Removing from queue:" << trackId << "at index:" << index;
+
+    m_queue.removeAt(index);
+
+    if (index < m_currentIndex) {
+        m_currentIndex--;
+    } else if (index == m_currentIndex && m_currentIndex >= m_queue.count()) {
+        m_currentIndex = qMax(0, m_queue.count() - 1);
+        playTrackAt(m_currentIndex);
+    }
+
+    emit queueChanged();
+    emit queueCountChanged();
+    emit currentIndexChanged();
+    emit hasNextChanged();
+    emit hasPreviousChanged();
+}
+
+
+
 void Player::playNext() {
     if (m_repeat) {
         qDebug() << "Repeat is ON: restarting current track instead of next";

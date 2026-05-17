@@ -6,41 +6,38 @@ Page {
     id: localMusicPage
     allowedOrientations: Orientation.All
 
+    // Ссылка на глобальную тему
+    property bool isDark: appWindow.isDark
+
+    /* ==========
+       ПАЛИТРА (Убираем синий акцент Silica)
+       ==========
+    */
     palette {
-        highlightDimmerColor: Qt.rgba(0, 0, 0, 0.6)
-        highlightColor: Qt.rgba(165/255, 106/255, 58/255, 0.15) // Наш медный (c_accent) с прозрачностью
-        highlightBackgroundColor: "#1A1411" // Наш c_surface
+        highlightColor: c_accent
+        highlightBackgroundColor: isDark ? "#2A1E18" : "#F0F0F0"
+        primaryColor: c_textPrimary
     }
 
-    // --- ТЁМНАЯ КОФЕЙНАЯ ПАЛИТРА ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#120D0A"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F5E9DE"
-    readonly property color c_textSecondary: "#BDAA99"
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
 
     property var currentTrackId: player ? (player.currentTrackId || "") : ""
 
-    // Глубокий градиентный фон
+    // 1. Динамический градиентный фон
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: localMusicPage.c_bgTop }
-            GradientStop { position: 1.0; color: localMusicPage.c_bgBottom }
+            GradientStop { position: 0.0; color: c_bgTop }
+            GradientStop { position: 1.0; color: c_bgBottom }
         }
-    }
-    Rectangle {
-        id: manualDimmer
-        anchors.fill: parent
-        color: "#000000"
-        // Проявляется только когда на странице открыто любое контекстное меню
-        opacity: listView.contextMenuOpen ? 0.6 : 0.0
-        visible: opacity > 0
-        z: 5 // Выше списка, но ниже самого меню
-        Behavior on opacity { FadeAnimation {} }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // Мягкое свечение сверху для атмосферы
+    // 2. Декоративное мягкое свечение вверху
     Rectangle {
         width: parent.width * 1.2; height: width
         anchors.horizontalCenter: parent.horizontalCenter
@@ -48,40 +45,42 @@ Page {
         anchors.topMargin: -width * 0.45
         radius: width / 2
         color: c_accent
-        opacity: 0.08
+        opacity: isDark ? 0.08 : 0.12
         smooth: true
     }
 
     SilicaListView {
         id: listView
-        property bool contextMenuOpen: contextMenu !== null
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: bottomBar.top
         model: localTracksModel
         clip: true
-        spacing: 12 // Немного отступа между элементами
+        spacing: 12
 
-        // Кастомный заголовок в новом стиле
         header: Item {
             width: listView.width
-            height: 140
+            height: 160
+
             Column {
                 anchors.left: parent.left
-                anchors.margins: 24
+                anchors.leftMargin: 24
                 anchors.top: parent.top
                 anchors.topMargin: 54
                 spacing: 8
+
                 Label {
                     text: qsTr("Локальные файлы")
-                    font.pixelSize: 38
+                    font.pixelSize: 42
                     font.bold: true
                     color: c_textPrimary
                 }
                 Label {
-                    text: localTracksModel.count > 0 ? qsTr("Треков: %1").arg(localTracksModel.count) : qsTr("Библиотека пуста")
-                    font.pixelSize: 16
+                    text: localTracksModel.count > 0
+                          ? qsTr("Треков в коллекции: %1").arg(localTracksModel.count)
+                          : qsTr("Поиск музыки...")
+                    font.pixelSize: 18
                     color: c_accent
                 }
             }
@@ -91,10 +90,11 @@ Page {
             enabled: localTracksModel.count === 0 && !localMusic.scanning
             text: qsTr("Локальные треки не найдены")
             hintText: qsTr("Сканирование папок с музыкой...")
+            // Используем Silica-стиль для текста подсказки
         }
 
         delegate: TrackDelegate {
-            // Передача данных (твоя рабочая структура)
+            id: trackDelegate
             track: {
                 "trackId": model.trackId,
                 "title": model.title,
@@ -108,36 +108,46 @@ Page {
 
             isPlaying: currentTrackId === model.trackId && player.isPlaying
 
+            // Добавляем обработку клика по самому делегату (чтобы плеер вызывался сразу)
+            onClicked: {
+                playThisTrack()
+            }
+
             onPlayClicked: {
                 if (player.currentTitle === model.title && player.isPlaying) {
                     player.pause()
                 } else {
-                    var queue = []
-                    var targetTrackId = model.trackId
-                    for (var i = 0; i < localTracksModel.count; i++) {
-                        var item = localTracksModel.get(i)
-                        queue.push({
-                            "trackId": item.trackId,
-                            "title": item.title,
-                            "artist": item.artist,
-                            "album": item.album,
-                            "url": item.url,
-                            "coverUrl": item.coverUrl || "",
-                            "duration": item.duration || 0,
-                            "source": item.source || "local"
-                        })
-                    }
-                    player.setQueue(queue)
-
-                    if (player.shuffle) {
-                        var idx = player.findTrackIndex(targetTrackId)
-                        if (idx >= 0) {
-                            player.playTrackAt(idx)
-                            return
-                        }
-                    }
-                    player.playTrackAt(index)
+                    playThisTrack()
                 }
+            }
+
+            // Вынес логику запуска в отдельную функцию, чтобы не дублировать
+            function playThisTrack() {
+                var queue = []
+                var targetTrackId = model.trackId
+                for (var i = 0; i < localTracksModel.count; i++) {
+                    var item = localTracksModel.get(i)
+                    queue.push({
+                        "trackId": item.trackId,
+                        "title": item.title,
+                        "artist": item.artist,
+                        "album": item.album,
+                        "url": item.url,
+                        "coverUrl": item.coverUrl || "",
+                        "duration": item.duration || 0,
+                        "source": item.source || "local"
+                    })
+                }
+                player.setQueue(queue)
+
+                if (player.shuffle) {
+                    var idx = player.findTrackIndex(targetTrackId)
+                    if (idx >= 0) {
+                        player.playTrackAt(idx)
+                        return
+                    }
+                }
+                player.playTrackAt(index)
             }
 
             onAddToPlaylistClicked: {
@@ -149,9 +159,7 @@ Page {
             }
 
             onDeleteClicked: {
-                console.log("[Local] delete:", track.trackId)
-                var removed = localMusic.deleteLocalTrack(track.trackId)
-                if (removed) {
+                if (localMusic.deleteLocalTrack(track.trackId)) {
                     for (var i = 0; i < localTracksModel.count; i++) {
                         if (localTracksModel.get(i).trackId === track.trackId) {
                             localTracksModel.remove(i)
@@ -170,20 +178,20 @@ Page {
             }
         }
 
-        VerticalScrollDecorator {}
+        VerticalScrollDecorator { color: c_accent }
     }
 
-    ListModel { id: localTracksModel }
+    ListModel {
+        id: localTracksModel
+    }
 
     Connections {
         target: localMusic
         onScanFinished: {
-            console.log("Scan finished, tracks count:", tracks.length)
             localTracksModel.clear()
             for (var i = 0; i < tracks.length; i++) {
                 localTracksModel.append(tracks[i])
             }
-            logTrackCovers()
         }
     }
 
@@ -192,22 +200,16 @@ Page {
         running: localMusic.scanning
         visible: running
         size: BusyIndicatorSize.Large
+        color: c_accent
     }
 
     Component.onCompleted: {
         localMusic.scanMusicFolders()
     }
 
-    function logTrackCovers() {
-        for (var i = 0; i < localTracksModel.count; i++) {
-            var t = localTracksModel.get(i)
-            console.log("Track", i, "coverUrl:", t.coverUrl || "EMPTY")
-        }
-    }
-
     BottomPlayerBar {
         id: bottomBar
         anchors.bottom: parent.bottom
-        z: 10 // Гарантируем, что бар поверх списка
+        z: 10
     }
 }

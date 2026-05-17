@@ -4,29 +4,36 @@ import Sailfish.Silica 1.0
 CoverBackground {
     id: coverRoot
 
-    // --- НАША КОФЕЙНАЯ ПАЛИТРА ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#120D0A"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F5E9DE"
-    readonly property color c_textSecondary: "#BDAA99"
+    // Ссылка на глобальную тему приложения
+    readonly property bool isDark: appWindow.isDark
 
-    // Глубокий градиентный фон (как на главных страницах)
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+
+    // Глубокий градиентный фон
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0.0; color: coverRoot.c_bgTop }
             GradientStop { position: 1.0; color: coverRoot.c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 500 } }
     }
 
-    // Мягкое виньетирование для глубины
+    // Мягкое виньетирование для глубины (адаптивная прозрачность)
     Rectangle {
         anchors.fill: parent
-        opacity: 0.3
+        opacity: isDark ? 0.3 : 0.15
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 1.0; color: "black" }
+            GradientStop { position: 1.0; color: isDark ? "black" : "#40000000" }
         }
     }
 
@@ -54,25 +61,25 @@ CoverBackground {
             width: parent.width
             text: player && player.currentArtist ? player.currentArtist : ""
             font.pixelSize: Theme.fontSizeTiny
-            color: c_accent // Имя исполнителя выделяем акцентным цветом
+            color: c_accent
             truncationMode: TruncationMode.Fade
             horizontalAlignment: Text.AlignHCenter
             opacity: text !== "" ? 1.0 : 0.0
+            Behavior on opacity { FadeAnimation {} }
         }
     }
 
     // Рамка для обложки в стиле карточки
     Rectangle {
         anchors.centerIn: parent
-        width: parent.width * 0.7
+        width: parent.width * 0.6
         height: width
-        radius: 12
-        color: "#1A1411"
+        radius: 15
+        color: isDark ? "#1A1411" : "#F5E9DE"
         clip: true
 
-        // Свечение под обложкой
-        layer.enabled: true
-        border.color: Qt.rgba(165/255, 106/255, 58/255, 0.2)
+        // Тонкая рамка
+        border.color: isDark ? Qt.rgba(165/255, 106/255, 58/255, 0.2) : Qt.rgba(0, 0, 0, 0.1)
         border.width: 1
 
         Image {
@@ -95,8 +102,7 @@ CoverBackground {
         }
     }
 
-    // Кнопки управления (CoverActionList использует системные иконки,
-    // но они автоматически подкрасятся под палитру приложения в Aurora OS)
+    // Кнопки управления (CoverActionList)
     CoverActionList {
         id: coverActions
 
@@ -124,7 +130,7 @@ CoverBackground {
         }
 
         CoverAction {
-            iconSource: "image://theme/icon-m-media-playlists"
+            iconSource: "image://theme/icon-m-enter-accept"
             onTriggered: {
                 __window.activate()
             }

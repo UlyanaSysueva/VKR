@@ -1,32 +1,50 @@
 ﻿import QtQuick 2.0
 import Sailfish.Silica 1.0
+import QtGraphicalEffects 1.0
 import "../components"
 
 Page {
     id: lyricsPage
     allowedOrientations: Orientation.All
 
-    // --- ПАЛИТРА (Концепт "Медный матовый") ---
-    readonly property color c_bgTop: "#2A1E18"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_surface: "#1A1411"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#8E7A6D"
-    readonly property color c_divider: "#2E231D"
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
+
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_surface: appWindow.c_cardTop
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+    readonly property color c_divider: isDark ? "#2E231D" : "#E8D8CA"
+
+    // Светлый цвет для заголовка (всегда читаемый)
+    readonly property color c_headerTitle: "#2A1E18"
 
     property var track: null
     property string savedLyrics: ""
 
+    // Устраняем синеву выделения текста
+    palette {
+        highlightColor: c_accent
+        primaryColor: c_textPrimary
+    }
+
+    // Фоновый градиент страницы
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: lyricsPage.c_bgTop }
-            GradientStop { position: 1.0; color: lyricsPage.c_bgBottom }
+            GradientStop { position: 0.0; color: c_bgTop }
+            GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
-    // Атмосферное свечение
+    // Атмосферное свечение в верхней части
     Rectangle {
         width: parent.width * 1.2; height: width
         anchors.horizontalCenter: parent.horizontalCenter
@@ -34,14 +52,14 @@ Page {
         anchors.topMargin: -width * 0.45
         radius: width / 2
         color: c_accent
-        opacity: 0.08
+        opacity: isDark ? 0.08 : 0.12
         smooth: true
     }
 
     SilicaFlickable {
         anchors.fill: parent
-        // Оставляем место под BottomPlayerBar
-        contentHeight: column.height + 200
+        contentHeight: column.height + 250 // Запас под BottomPlayerBar
+        interactive: true
 
         Column {
             id: column
@@ -63,7 +81,7 @@ Page {
                         text: track ? track.title : qsTr("Текст песни")
                         font.pixelSize: 38
                         font.bold: true
-                        color: lyricsPage.c_textPrimary
+                        color: c_headerTitle
                         width: parent.width
                         elide: Text.ElideRight
                     }
@@ -71,7 +89,7 @@ Page {
                     Label {
                         text: track ? track.artist : qsTr("Исполнитель не указан")
                         font.pixelSize: 20
-                        color: lyricsPage.c_accent
+                        color: c_accent
                         width: parent.width
                         elide: Text.ElideRight
                     }
@@ -79,17 +97,16 @@ Page {
                     Rectangle {
                         width: parent.width
                         height: 1
-                        color: lyricsPage.c_divider
+                        color: c_divider
                         opacity: 0.5
                     }
                 }
             }
 
-            // Основная область текста
+            // Основная область текста (Карточка)
             Item {
                 width: parent.width
-                // Динамический расчет высоты, чтобы помещалось на экран
-                height: Math.max(400, column.parent.height - 250)
+                height: Math.max(500, column.parent.height - 300)
 
                 Rectangle {
                     id: cardContent
@@ -97,25 +114,26 @@ Page {
                     height: parent.height
                     radius: 30
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: lyricsPage.c_surface
 
-                    // Тонкая полупрозрачная рамка вместо яркой белой
-                    border.color: "#15FFFFFF"
+                    // Цвет карточки: темный или белый
+                    color: isDark ? c_surface : "#FFFFFF"
+
+                    // Вместо DropShadow используем четкую рамку, чтобы избежать ошибок OpenGL
+                    border.color: isDark ? "#15FFFFFF" : "#20000000"
                     border.width: 1
 
                     TextArea {
                         id: lyricsArea
                         anchors.fill: parent
-                        anchors.margins: 20
-                        color: lyricsPage.c_textPrimary
-                        font.pixelSize: Theme.fontSizeSmall
+                        anchors.margins: 10
+                        color: isDark ? c_textPrimary : "#2A1E18"
+                        font.pixelSize: Theme.fontSizeMedium
                         wrapMode: TextEdit.WordWrap
 
-                        // Стилизация Silica TextArea
                         background: null
                         labelVisible: false
                         placeholderText: qsTr("Слова песни еще не записаны...")
-                        placeholderColor: lyricsPage.c_textSecondary
+                        placeholderColor: c_textSecondary
 
                         Component.onCompleted: {
                             if (track && track.trackId) {
@@ -125,16 +143,19 @@ Page {
                         }
 
                         onTextChanged: {
-                            if (track && track.trackId && lyricsArea.text !== savedLyrics) saveTimer.restart()
+                            if (track && track.trackId && lyricsArea.text !== savedLyrics) {
+                                saveTimer.restart()
+                            }
                         }
                     }
                 }
             }
         }
 
-        VerticalScrollDecorator {}
+        VerticalScrollDecorator { color: c_accent }
     }
 
+    // Таймер автосохранения
     Timer {
         id: saveTimer
         interval: 1500
@@ -149,6 +170,7 @@ Page {
         }
     }
 
+    // Нижняя панель плеера
     BottomPlayerBar {
         id: bottomBar
         anchors.bottom: parent.bottom

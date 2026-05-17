@@ -25,6 +25,7 @@ HEADERS += src/database/database.h \
  src/services/filedownloader.h
 
 DISTFILES += rpm/ru.maurora.MAurora.spec \
+ qml/pages/PlayerPage.qml \
  ru.maurora.MAurora.desktop \
  qml/MAurora.qml \
  qml/cover/DefaultCoverPage.qml \

@@ -5,16 +5,29 @@ Dialog {
     id: trackInfoDialog
     canAccept: true
 
+    // Ссылка на глобальную тему
+    readonly property bool isDark: appWindow.isDark
+
+    /* ==========
+       АДАПТИВНАЯ ПАЛИТРА
+       ==========
+    */
+    readonly property color c_bgTop: appWindow.c_bgTop
+    readonly property color c_bgBottom: appWindow.c_bgBottom
+    readonly property color c_cardTop: appWindow.c_cardTop
+    readonly property color c_cardBottom: appWindow.c_cardBottom
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_accentSoft: appWindow.c_accentSoft
+    readonly property color c_textPrimary: appWindow.c_textPrimary
+    readonly property color c_textSecondary: appWindow.c_textSecondary
+
     property var track: null
 
-    // --- ПАЛИТРА ---
-    readonly property color c_bgTop: "#261A14"
-    readonly property color c_bgBottom: "#0F0B09"
-    readonly property color c_cardTop: "#2B211C"
-    readonly property color c_cardBottom: "#171210"
-    readonly property color c_accent: "#A56A3A"
-    readonly property color c_textPrimary: "#F6EADF"
-    readonly property color c_textSecondary: "#BDAA99"
+    Gradient {
+        id: darkCardGradient
+        GradientStop { position: 0.0; color: c_cardTop }
+        GradientStop { position: 1.0; color: c_cardBottom }
+    }
 
     function formatDuration(ms) {
         if (!ms || ms <= 0) return "-"
@@ -30,12 +43,14 @@ Dialog {
         return (bytes / (1024 * 1024)).toFixed(1) + " MB"
     }
 
+    // Основной фон диалога
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0.0; color: c_bgTop }
             GradientStop { position: 1.0; color: c_bgBottom }
         }
+        Behavior on color { ColorAnimation { duration: 400 } }
     }
 
     SilicaFlickable {
@@ -49,33 +64,41 @@ Dialog {
             anchors.right: parent.right
             spacing: 35
 
-            // Отступ вместо удаленной верхней панели
             Item {
                 width: parent.width
                 height: Theme.paddingLarge * 2
             }
 
-            // Обложка
+            // Обложка с медным контуром
             Item {
                 width: 320; height: 320
                 anchors.horizontalCenter: parent.horizontalCenter
+
+                // Мягкое свечение
                 Rectangle {
                     anchors.centerIn: parent
                     width: parent.width * 1.1; height: width
                     radius: width / 2
                     color: c_accent
-                    opacity: 0.08
+                    opacity: isDark ? 0.08 : 0.15
                     smooth: true
                 }
+
+                // Рамка обложки (градиент как у кнопки Play)
                 Rectangle {
                     anchors.fill: parent
                     radius: 36
                     clip: true
-                    color: "#1A1411"
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: c_accentSoft }
+                        GradientStop { position: 1.0; color: c_accent }
+                    }
                     border.width: 1
-                    border.color: "#25FFFFFF"
+                    border.color: isDark ? "#25FFFFFF" : "#15000000"
+
                     Image {
                         anchors.fill: parent
+                        anchors.margins: 6 // Контур
                         fillMode: Image.PreserveAspectCrop
                         source: {
                             var tid = track ? track.trackId : ""
@@ -89,7 +112,7 @@ Dialog {
                 }
             }
 
-            // Основные заголовки
+            // Заголовки
             Column {
                 width: parent.width - 60
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -113,18 +136,20 @@ Dialog {
                 }
             }
 
-            // ИНФОРМАЦИОННАЯ ПАНЕЛЬ
+            // Информационная карточка
             Rectangle {
                 width: parent.width - 40
                 anchors.horizontalCenter: parent.horizontalCenter
                 height: infoRows.implicitHeight + 70
                 radius: 40
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: c_cardTop }
-                    GradientStop { position: 1.0; color: c_cardBottom }
-                }
-                border.width: 1
+                color: isDark ? "transparent" : "#FFFFFF"
+                gradient: isDark ? darkCardGradient : null
+                border.width: isDark ? 1 : 0
                 border.color: "#15FFFFFF"
+
+                // Тень для светлой темы
+                layer.enabled: !isDark
+                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 20; color: '#15000000'; verticalOffset: 8 }", parent)
 
                 Column {
                     id: infoRows
@@ -151,7 +176,6 @@ Dialog {
                                 font.pixelSize: 27
                                 font.bold: true
                                 color: c_accent
-                                opacity: 0.9
                             }
                             Label {
                                 width: parent.width
@@ -159,14 +183,13 @@ Dialog {
                                 font.pixelSize: 27
                                 color: c_textPrimary
                                 wrapMode: Text.WordWrap
-                                opacity: 0.8
+                                opacity: 0.9
                             }
 
                             Rectangle {
                                 width: parent.width
                                 height: 1
-                                color: "#10FFFFFF"
-                                anchors.topMargin: 10
+                                color: isDark ? "#10FFFFFF" : "#10000000"
                                 visible: index < infoRows.rows.length - 1
                             }
                         }
@@ -176,6 +199,5 @@ Dialog {
         }
     }
 
-    // Позволяет закрыть диалог тапом по фону
     onClicked: accept()
 }

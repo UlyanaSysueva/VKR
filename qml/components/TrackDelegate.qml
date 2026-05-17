@@ -5,10 +5,13 @@ ListItem {
     id: trackDelegate
     width: ListView.view ? ListView.view.width : parent.width
 
+    // Ссылка на глобальное состояние
+    property bool isDark: appWindow.isDark
+
     // Управление состоянием кастомного меню
     property bool menuOpen: false
     contentHeight: menuOpen ? 110 + customMenu.height : 110
-    showMenuOnPressAndHold: false // Отключаем системный вызов меню
+    showMenuOnPressAndHold: false
 
     // Анимация раскрытия меню
     Behavior on contentHeight { NumberAnimation { duration: 200; easing.type: Easing.InOutQuad } }
@@ -26,11 +29,12 @@ ListItem {
     property bool isDownloading: false
     property int downloadPercent: 0
 
-    // --- ПАЛИТРА DARK ROAST ---
-    readonly property color c_accent_orange: "#B97842"
-    readonly property color c_text_gold: "#F6EADF"
-    readonly property color c_text_muted: "#8E7A6D"
-    readonly property color c_surface: "#1A1411"
+    // --- АДАПТИВНАЯ ПАЛИТРА ---
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_text_main: appWindow.c_textPrimary
+    readonly property color c_text_muted: appWindow.c_textSecondary
+    // Специально для светлой темы: более темный фон заглушки обложки
+    readonly property color c_cover_bg: isDark ? "#120E0C" : "#2A1E18"
 
     // --- СИГНАЛЫ ---
     signal playClicked(var track)
@@ -73,7 +77,6 @@ ListItem {
 
     // --- ВИЗУАЛЬНАЯ ЧАСТЬ ---
 
-    // Основной контейнер для содержимого трека
     Item {
         id: trackContent
         width: parent.width
@@ -84,9 +87,10 @@ ListItem {
             anchors.fill: parent
             anchors.margins: Theme.paddingSmall
             radius: 20
-            color: trackDelegate.highlighted ? Qt.rgba(255, 255, 255, 0.05) : "transparent"
+            // Адаптивная подсветка при нажатии
+            color: trackDelegate.highlighted ? (isDark ? Qt.rgba(255, 255, 255, 0.05) : Qt.rgba(0, 0, 0, 0.05)) : "transparent"
             border.width: isPlaying ? 1.5 : 0
-            border.color: c_accent_orange
+            border.color: c_accent
         }
 
         Rectangle {
@@ -94,7 +98,7 @@ ListItem {
             width: 80; height: 80; radius: 16; clip: true
             anchors.left: parent.left; anchors.leftMargin: Theme.paddingLarge
             anchors.verticalCenter: parent.verticalCenter
-            color: "#120E0C"
+            color: c_accent // Тёмный фон обложки (выполняет твою просьбу)
 
             Image {
                 anchors.fill: parent
@@ -116,7 +120,7 @@ ListItem {
                 text: track ? track.title || qsTr("Неизвестный трек") : ""
                 font.pixelSize: Theme.fontSizeMedium
                 font.bold: isPlaying
-                color: isPlaying ? c_text_gold : "#E8D8CA"
+                color: isPlaying ? c_accent : c_text_main
                 truncationMode: TruncationMode.Fade
             }
 
@@ -146,33 +150,34 @@ ListItem {
             BusyIndicator {
                 visible: isDownloading; running: visible
                 size: BusyIndicatorSize.Small; anchors.verticalCenter: parent.verticalCenter
+                color: c_accent
             }
 
             IconButton {
                 width: 48; height: 48
                 visible: showDownloadButton && track && track.trackId && !isDownloaded && !isDownloading
                 icon.source: "image://theme/icon-m-download"
-                icon.palette.primaryColor: c_text_muted
+                icon.color: c_text_muted
                 onClicked: downloadClicked(track)
             }
 
             IconButton {
                 width: 48; height: 48
                 icon.source: isSaved ? "image://theme/icon-m-favorite-selected" : "image://theme/icon-m-favorite"
-                icon.palette.primaryColor: isSaved ? c_accent_orange : c_text_muted
+                icon.color: isSaved ? c_accent : c_text_muted
                 onClicked: isSaved ? playlistManager.removeSavedTrack(trackId) : playlistManager.saveTrack(track)
             }
 
             IconButton {
                 width: 48; height: 48
                 icon.source: "image://theme/icon-m-more"
-                icon.palette.primaryColor: menuOpen ? c_accent_orange : c_text_muted
+                icon.color: menuOpen ? c_accent : c_text_muted
                 onClicked: trackDelegate.menuOpen = !trackDelegate.menuOpen
             }
         }
     }
 
-    // --- КАСТОМНОЕ КОНТЕКСТНОЕ МЕНЮ (Раскрывающийся блок) ---
+    // --- КАСТОМНОЕ МЕНЮ ---
     Column {
         id: customMenu
         anchors.top: trackContent.bottom
@@ -181,10 +186,8 @@ ListItem {
         opacity: menuOpen ? 1.0 : 0.0
         clip: true
 
-        // Плавное появление элементов
         Behavior on opacity { FadeAnimation { duration: 200 } }
 
-        // Список действий
         Repeater {
             model: [
                 { "label": qsTr("Информация"), "action": "info" },
@@ -196,15 +199,11 @@ ListItem {
                 width: parent.width
                 height: 70
 
-                Row {
+                Label {
                     anchors.centerIn: parent
-                    spacing: 20
-                    Label {
-                        text: modelData.label
-                        color: parent.parent.highlighted ? c_accent_orange : c_text_gold
-                        font.pixelSize: Theme.fontSizeSmall
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
+                    text: modelData.label
+                    color: parent.highlighted ? c_accent : c_text_main
+                    font.pixelSize: Theme.fontSizeSmall
                 }
 
                 onClicked: {
@@ -217,22 +216,17 @@ ListItem {
             }
         }
 
-        // Кнопка удаления (стилизована под красный акцент)
         BackgroundItem {
             width: parent.width
             height: 70
-            visible: true
-
             Row {
                 anchors.centerIn: parent
-                spacing: 20
                 Label {
                     text: rowId > 0 ? qsTr("Удалить из избранного") : qsTr("Удалить")
                     color: parent.parent.highlighted ? "#FF4444" : c_text_muted
                     font.pixelSize: Theme.fontSizeSmall
                 }
             }
-
             onClicked: {
                 if (rowId > 0) removeClicked(trackDelegate.track)
                 else deleteClicked(trackDelegate.track)
@@ -240,11 +234,9 @@ ListItem {
             }
         }
 
-        // Небольшой отступ снизу для красоты
         Item { width: parent.width; height: 10 }
     }
 
-    // --- ОБРАБОТЧИКИ СОБЫТИЙ ---
     onTrackIdChanged: { updateSavedState(); updateDownloadState() }
     Component.onCompleted: { updateSavedState(); updateDownloadState() }
     onClicked: playClicked(trackDelegate.track)

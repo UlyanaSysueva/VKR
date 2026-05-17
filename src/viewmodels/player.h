@@ -61,6 +61,7 @@ class Player : public QObject {
         void setQueue(const QVariantList &tracks);
         void playTrackAt(int index);
         Q_INVOKABLE int findTrackIndex(const QString &trackId) const;
+        Q_INVOKABLE void removeFromQueue(const QString &trackId);
         void playNext();
         void playPrevious();
         void seek(qint64 position);

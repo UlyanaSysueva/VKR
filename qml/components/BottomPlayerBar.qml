@@ -8,28 +8,37 @@ Rectangle {
     anchors.right: parent.right
     anchors.margins: 16
     anchors.bottom: parent.bottom
-    anchors.bottomMargin: 20 // Чуть выше для "воздуха"
+    anchors.bottomMargin: 20
 
-    readonly property color c_accent_orange: "#B97842"
-    readonly property color c_accent_light: "#E3AB78"
-    readonly property color c_text_gold: "#F6EADF"
-    readonly property color c_dark_roast: "#1A1411"
+    // Доступ к глобальным цветам темы
+    readonly property bool isDark: appWindow.isDark
+    readonly property color c_accent: appWindow.c_accent
+    readonly property color c_accent_soft: appWindow.c_accentSoft
+    readonly property color c_text_main: appWindow.c_textPrimary
+    readonly property color c_text_dim: appWindow.c_textSecondary
+
+    // Специальные матовые фоны для бара (избегаем #000 и #FFF)
+    readonly property color bg_color: isDark ? "#1A1411" : "#F2E8DF"
+    readonly property color border_color: isDark ? Qt.rgba(185/255, 120/255, 66/255, 0.2) : Qt.rgba(130/255, 80/255, 45/255, 0.15)
 
     readonly property int sidePadding: 24
     readonly property real currentProgress: player && player.duration > 0 ? player.position / player.duration : 0
 
-    height: visible ? 140 : 0 // Немного увеличили высоту для баланса
+    height: visible ? 140 : 0
     radius: 35
     visible: !!player && player.currentTrackId !== ""
 
-    // Матовый темный фон без лишнего глянца
-    color: Qt.rgba(26/255, 20/255, 17/255, 0.95)
+    // Матовый адаптивный фон
+    color: bg_color
 
     // Тонкая стильная рамка
     border.width: 1
-    border.color: Qt.rgba(185/255, 120/255, 66/255, 0.2)
+    border.color: border_color
 
     z: 100
+
+    // Анимация смены цвета при переключении темы
+    Behavior on color { ColorAnimation { duration: 400 } }
 
     MouseArea {
         anchors.fill: parent
@@ -67,8 +76,8 @@ Rectangle {
 
                     property bool isPast: index / waveRepeater.count < root.currentProgress
 
-                    // Цвета волны в стиле Dark Roast
-                    color: isPast ? root.c_accent_orange : "#3D2E26"
+                    // Адаптивные цвета волны
+                    color: isPast ? root.c_accent : (isDark ? "#3D2E26" : "#D6C4B5")
                     opacity: isPast ? 1.0 : 0.6
 
                     Behavior on color { ColorAnimation { duration: 200 } }
@@ -82,7 +91,7 @@ Rectangle {
             anchors.rightMargin: root.sidePadding
             anchors.verticalCenter: parent.verticalCenter
             text: formatTime(player.position)
-            color: root.c_accent_orange
+            color: root.c_accent
             font.pixelSize: Theme.fontSizeTiny
             font.bold: true
         }
@@ -102,14 +111,14 @@ Rectangle {
         anchors.margins: root.sidePadding
         anchors.topMargin: 5
 
-        // Обложка
+        // Обложка с мягким закруглением
         Rectangle {
             id: coverContainer
             width: 56; height: 56
             radius: 14
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            color: "#000000"
+            color: isDark ? "#0F0B09" : c_accent_soft
             clip: true
 
             Image {
@@ -120,7 +129,7 @@ Rectangle {
             }
         }
 
-        // Текст трека (Укрупненный)
+        // Текст трека
         Column {
             id: trackText
             anchors.left: coverContainer.right
@@ -133,15 +142,15 @@ Rectangle {
             Label {
                 width: parent.width
                 text: player.currentTitle || qsTr("Нет трека")
-                color: c_text_gold
+                color: root.c_text_main
                 font.bold: true
-                font.pixelSize: Theme.fontSizeMedium // Больше читаемости
+                font.pixelSize: Theme.fontSizeMedium
                 elide: Text.ElideRight
             }
             Label {
                 width: parent.width
                 text: player.currentArtist || ""
-                color: "#8E7A6D"
+                color: root.c_text_dim
                 font.pixelSize: Theme.fontSizeExtraSmall
                 elide: Text.ElideRight
             }
@@ -157,7 +166,7 @@ Rectangle {
             IconButton {
                 width: 44; height: 44
                 icon.source: player.shuffle ? "image://theme/icon-m-shuffle" : "image://theme/icon-m-repeat"
-                icon.palette.primaryColor: (player.shuffle || player.repeat) ? c_accent_orange : "#6D5B50"
+                icon.color: (player.shuffle || player.repeat) ? root.c_accent : root.c_text_dim
                 onClicked: {
                     if (player.shuffle) { player.shuffle = false; player.repeat = true; }
                     else if (player.repeat) { player.repeat = false; }
@@ -168,21 +177,21 @@ Rectangle {
             IconButton {
                 width: 44; height: 44
                 icon.source: "image://theme/icon-m-previous"
-                icon.palette.primaryColor: c_text_gold
+                icon.color: root.c_accent_soft
                 onClicked: player.playPrevious()
             }
 
             IconButton {
-                width: 54; height: 54 // Самая большая кнопка
+                width: 44; height: 44
                 icon.source: player.isPlaying ? "image://theme/icon-m-pause" : "image://theme/icon-m-play"
-                icon.palette.primaryColor: c_accent_light
+                icon.color: root.c_accent_soft
                 onClicked: player.isPlaying ? player.pause() : player.play()
             }
 
             IconButton {
                 width: 44; height: 44
                 icon.source: "image://theme/icon-m-next"
-                icon.palette.primaryColor: c_text_gold
+                icon.color: root.c_accent_soft
                 onClicked: player.playNext()
             }
         }
