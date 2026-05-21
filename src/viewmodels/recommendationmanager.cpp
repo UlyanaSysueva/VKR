@@ -9,6 +9,10 @@ QVariantList RecommendationManager::getRecommendations(const QVariantMap &curren
     return QVariantList();
 }
 
+void RecommendationManager::handleTracksReceived(const QVariantList &tracks) {
+    emit netRecommendationsReady(tracks);
+}
+
 int RecommendationManager::calculateScore(const QVariantMap &t1, const QVariantMap &t2){
 
     int score =0;
@@ -31,11 +35,17 @@ int RecommendationManager::calculateScore(const QVariantMap &t1, const QVariantM
 
 
 
-void RecommendationManager::fetchRemoteRecommendations(const QString &genre, const QString &tags){
-    if (m_api) {
-        m_api->fetchSmartRecommendations(genre, tags);
+void RecommendationManager::fetchRemoteRecommendations(const QString &genre, const QString &tags, const QString &trackId){
+    if (!m_api) return;
+
+    // ВАЖНО: убедитесь, что API сбрасывает внутренний список перед новым запросом
+    // если в JamendoApi есть метод очистки, вызовите его здесь
+    disconnect(m_api, &JamendoApi::tracksReceived, this, &RecommendationManager::handleTracksReceived);
+    connect(m_api, &JamendoApi::tracksReceived, this, &RecommendationManager::handleTracksReceived, Qt::UniqueConnection);
+
+    if (!trackId.isEmpty()) {
+        m_api->getSimilarTracks(trackId, 20);
     } else {
-        qWarning() << "API не установлен в RecommendationManager!";
-        emit netRecommendationsReady(QVariantList());
+        m_api->fetchSmartRecommendations(genre, tags);
     }
 }

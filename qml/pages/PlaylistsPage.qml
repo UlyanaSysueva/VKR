@@ -82,16 +82,22 @@ Page {
         interactive: !menuOpen
 
         header: Item {
-            width: listView.width; height: 180
+            width: listView.width
+            height: 180
             Column {
-                anchors.fill: parent; anchors.margins: 24; anchors.topMargin: 54; spacing: 8
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 8
                 Label {
                     text: qsTr("Плейлисты")
-                    font.pixelSize: 42; font.bold: true; color: c_textPrimary
+                    font.pixelSize: 42
+                    font.bold: true
+                    color: c_textPrimary
                 }
                 Label {
                     text: qsTr("Ваши персональные подборки")
-                    font.pixelSize: 18; color: c_accent
+                    font.pixelSize: 18
+                    color: c_accent
                 }
             }
         }

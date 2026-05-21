@@ -22,10 +22,11 @@ class RecommendationManager : public QObject {
         JamendoApi* m_api = nullptr;
 
     signals:
-        void netRecommendationsReady(const QVariantList &netTracks);
+        void netRecommendationsReady(const QVariantList &tracks);
 
     public slots:
-        void fetchRemoteRecommendations(const QString &genre, const QString &tags);
+        void fetchRemoteRecommendations(const QString &genre, const QString &tags, const QString &trackId);
+        void handleTracksReceived(const QVariantList &tracks);
 };
 
 #endif // RECOMMENDATIONMANAGER_H

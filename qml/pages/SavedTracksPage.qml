@@ -81,11 +81,10 @@ Page {
             Column {
                 anchors.fill: parent
                 anchors.margins: 24
-                anchors.topMargin: 54
                 spacing: 8
 
                 Label {
-                    text: qsTr("Ваша кузница")
+                    text: qsTr("Сохранённые")
                     font.pixelSize: 42
                     font.bold: true
                     color: c_textPrimary
@@ -154,7 +153,17 @@ Page {
         var tracks = playlistManager.getSavedTracks()
         savedTracksModel.clear()
         for (var i = 0; i < tracks.length; i++) {
-            savedTracksModel.append(tracks[i])
+            var t = tracks[i];
+            savedTracksModel.append({
+                "trackId": t.trackId || "",
+                "title": t.title || "Unknown",
+                "artist": t.artist || "Unknown",
+                "album": t.album || "",
+                "url": t.url || "",
+                "coverUrl": t.coverUrl || "",
+                "duration": t.duration || 0,
+                "source": t.source || "saved"
+            })
         }
     }
 

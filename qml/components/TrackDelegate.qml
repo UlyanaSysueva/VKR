@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0
 
 ListItem {
     id: trackDelegate
-    width: ListView.view ? ListView.view.width : parent.width
+    width: ListView.view ? ListView.view.width : (parent ? parent.width : 0)
 
     // Ссылка на глобальное состояние
     property bool isDark: appWindow.isDark
@@ -17,7 +17,7 @@ ListItem {
     Behavior on contentHeight { NumberAnimation { duration: 200; easing.type: Easing.InOutQuad } }
 
     // --- ЛОГИЧЕСКИЕ СВОЙСТВА ---
-    property var track: null
+    property var track: ({})
     property bool isPlaying: false
     property int rowId: track && track.rowId ? track.rowId : -1
     property string localCoverPath: ""
@@ -103,8 +103,13 @@ ListItem {
             Image {
                 anchors.fill: parent
                 fillMode: Image.PreserveAspectCrop
-                source: localCoverPath !== "" ? localCoverPath : (track && track.coverUrl ? track.coverUrl : "image://theme/icon-m-music")
+                source: (localCoverPath && localCoverPath !== "")
+                        ? localCoverPath
+                        : (track && track.coverUrl && track.coverUrl !== "" ? track.coverUrl : "image://theme/icon-m-music")
                 smooth: true
+                onStatusChanged: {
+                    if (status === Image.Error) console.log("Error loading cover:", source)
+                }
             }
         }
 

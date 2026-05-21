@@ -17,9 +17,9 @@ class FileDownloader : public QObject {
         Q_INVOKABLE bool isDownloaded(const QString &trackId) const;
         Q_INVOKABLE QString localPath(const QString &trackId) const;
         Q_INVOKABLE QString localUrl(const QString &trackId) const;
-        Q_INVOKABLE void downloadTrack(const QString &url, const QString &trackId, const QString &artist, const QString &title, const QString &imageUrl);
+        Q_INVOKABLE void downloadTrack(const QString &url, const QString &trackId, const QString &artist, const QString &title, const QString &imageUrl, const QString &album = QString());
         Q_INVOKABLE void cancelDownload(const QString &trackId);
-        Q_INVOKABLE void saveFile(const QString &trackId, const QString &artist, const QString &title, const QByteArray &data);
+        Q_INVOKABLE void saveFile(const QString &trackId, const QString &artist, const QString &title, const QByteArray &data, const QString &album = QString());
         Q_INVOKABLE QString getSafeFileName(const QString &artist, const QString &title) const;
         Q_INVOKABLE QString localCoverUrl(const QString &trackId) const;
 

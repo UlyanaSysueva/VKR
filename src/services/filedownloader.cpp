@@ -29,10 +29,8 @@ bool FileDownloader::isDownloaded(const QString &trackId) const {
     QFile metaFile(downloadDir() + "/" + trackId + ".json");
     QFile audioFile(downloadDir() + "/" + trackId + ".mp3");
 
-    return metaFile.exists() && audioFile.exists();
+    return metaFile.exists() || !localPath(trackId).isEmpty();
 }
-
-
 
 QString FileDownloader::localPath(const QString &trackId) const {
     if (trackId.isEmpty()) return QString();
@@ -73,8 +71,6 @@ QString FileDownloader::localPath(const QString &trackId) const {
     return QString();
 }
 
-
-
 QString FileDownloader::getSafeFileName(const QString &artist, const QString &title) const {
     QRegExp rx("[^a-zA-Zа-яА-Я0-9\\s\\-_]");
 
@@ -95,24 +91,16 @@ QString FileDownloader::getSafeFileName(const QString &artist, const QString &ti
     return fullResult;
 }
 
-
-
-void FileDownloader::downloadTrack(const QString &url, const QString &trackId, const QString &artist, const QString &title, const QString &imageUrl) {
+void FileDownloader::downloadTrack(const QString &url, const QString &trackId, const QString &artist, const QString &title, const QString &imageUrl, const QString &album) {
     if (trackId.isEmpty() || url.isEmpty()) return;
 
     QString fileName = getSafeFileName(artist, title);
-    QString fullPath = downloadDir() + "/" + trackId + ".mp3";
-    QString legacyFullPath = downloadDir() + "/" + fileName + ".mp3";
 
-    if (QFile::exists(fullPath)) {
-        qDebug() << "[Downloader] File already exists:" << fullPath;
-        emit downloadFinished(trackId, fullPath);
-        return;
-    }
-
-    if (QFile::exists(legacyFullPath)) {
-        qDebug() << "[Downloader] Legacy file already exists:" << legacyFullPath;
-        emit downloadFinished(trackId, legacyFullPath);
+    // Проверяем наличие трека через твой поисковый метод по метаданным
+    QString existingPath = localPath(trackId);
+    if (!existingPath.isEmpty()) {
+        qDebug() << "[Downloader] File already exists:" << existingPath;
+        emit downloadFinished(trackId, existingPath);
         return;
     }
 
@@ -136,7 +124,7 @@ void FileDownloader::downloadTrack(const QString &url, const QString &trackId, c
         }
     });
 
-    connect(reply, &QNetworkReply::finished, this, [this, reply, trackId, artist, title, imageUrl]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, trackId, artist, title, imageUrl, album]() {
         m_activeDownloads.remove(trackId);
 
         if (reply->error() != QNetworkReply::NoError) {
@@ -151,7 +139,7 @@ void FileDownloader::downloadTrack(const QString &url, const QString &trackId, c
                 if (data.isEmpty()) {
                     emit downloadError(trackId, "Received empty file");
                 } else {
-                    saveFile(trackId, artist, title, data);
+                    saveFile(trackId, artist, title, data, album);
                     if (!imageUrl.isEmpty()) {
                         downloadCover(trackId, imageUrl, artist, title);
                     }
@@ -162,14 +150,10 @@ void FileDownloader::downloadTrack(const QString &url, const QString &trackId, c
     });
 }
 
-
-
-void FileDownloader::saveFile(const QString &trackId, const QString &artist, const QString &title, const QByteArray &data) {
+void FileDownloader::saveFile(const QString &trackId, const QString &artist, const QString &title, const QByteArray &data, const QString &album) {
     QString fileName = getSafeFileName(artist, title);
-    Q_UNUSED(fileName)
-    QString baseFilePath = downloadDir() + "/" + trackId;
-    QString destPath = baseFilePath + ".mp3";
-    QString metaPath = baseFilePath + ".json";
+    QString destPath = downloadDir() + "/" + fileName + ".mp3";
+    QString metaPath = downloadDir() + "/" + trackId + ".json";
 
     auto cleanUtf8 = [](QString str) {
         return str.remove(QRegExp("[^a-zA-Zа-яА-Я0-9\\s\\-_\\.\\(\\)]"));
@@ -179,6 +163,8 @@ void FileDownloader::saveFile(const QString &trackId, const QString &artist, con
     meta["title"] = cleanUtf8(title);
     meta["artist"] = cleanUtf8(artist);
     meta["trackId"] = trackId;
+    meta["album"] = album.isEmpty() ? "Unknown Album" : cleanUtf8(album);
+    meta["fileName"] = fileName + ".mp3";
     meta["timestamp"] = QDateTime::currentDateTime().toString(Qt::ISODate);
 
     QFile metaFile(metaPath);
@@ -199,8 +185,6 @@ void FileDownloader::saveFile(const QString &trackId, const QString &artist, con
     }
 }
 
-
-
 void FileDownloader::cancelDownload(const QString &trackId) {
     if (m_activeDownloads.contains(trackId)) {
         m_activeDownloads[trackId]->abort();
@@ -210,15 +194,11 @@ void FileDownloader::cancelDownload(const QString &trackId) {
     }
 }
 
-
-
 QString FileDownloader::localUrl(const QString &trackId) const {
     QString path = localPath(trackId);
     if (path.isEmpty()) return QString();
     return QUrl::fromLocalFile(path).toString();
 }
-
-
 
 void FileDownloader::downloadCover(const QString &trackId, const QString &imageUrl, const QString &artist, const QString &title) {
     QNetworkRequest request((QUrl(imageUrl)));
@@ -228,9 +208,7 @@ void FileDownloader::downloadCover(const QString &trackId, const QString &imageU
     QNetworkReply *reply = m_networkManager->get(request);
 
     QString fileName = getSafeFileName(artist, title);
-    Q_UNUSED(fileName)
-
-    QString coverPath = downloadDir() + "/" + trackId + ".jpg";
+    QString coverPath = downloadDir() + "/" + fileName + ".jpg";
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, coverPath, trackId]() {
         if (reply->error() == QNetworkReply::NoError) {
@@ -245,8 +223,6 @@ void FileDownloader::downloadCover(const QString &trackId, const QString &imageU
         reply->deleteLater();
     });
 }
-
-
 
 QString FileDownloader::localCoverUrl(const QString &trackId) const {
     QString path = localPath(trackId);

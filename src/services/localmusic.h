@@ -23,6 +23,10 @@ class LocalMusic : public QObject {
         Q_INVOKABLE void addMusicFolder(const QString &path);
         Q_INVOKABLE void removeMusicFolder(const QString &path);
         Q_INVOKABLE bool deleteLocalTrack(const QString &filePath);
+        Q_INVOKABLE QVariantList getFilteredTracks(const QString &search) const;
+        Q_INVOKABLE QVariantList getGroupedData(const QString &mode, const QString &search) const;
+        Q_INVOKABLE QVariantList getTracksForCategory(const QString &categoryType, const QString &categoryName) const;
+
 
     signals:
         void scanningChanged();

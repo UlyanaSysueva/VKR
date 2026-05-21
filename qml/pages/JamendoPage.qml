@@ -61,195 +61,148 @@ Page {
         smooth: true
     }
 
-    SilicaListView {
-        id: listView
-        anchors.fill: parent
-        clip: true
-        spacing: 12
-        model: jamendoTracksModel
+    // ФИКСИРОВАННЫЙ ВЕРХНИЙ БЛОК
+    Item {
+        id: fixedHeaderBlock
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 240
 
-        header: Item {
-            width: listView.width
-            height: 220
+        Column {
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 20
 
-            Column {
-                anchors.fill: parent
-                anchors.margins: 24
-                spacing: 20
+            Label {
+                text: qsTr("Библиотека")
+                font.pixelSize: 42
+                font.bold: true
+                color: c_textPrimary
+            }
 
-                Label {
-                    text: qsTr("Jamendo")
-                    font.pixelSize: 42
-                    font.bold: true
+            // ПОЛЕ ПОИСКА
+            Rectangle {
+                id: searchContainer
+                width: parent.width
+                height: 80
+                radius: 20
+                color: isDark ? c_surface : "#F5E9DE"
+                border.width: 1
+                border.color: searchField.activeFocus ? c_accent : c_divider
+
+                layer.enabled: !isDark
+                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
+
+                TextField {
+                    id: searchField
+                    width: parent.width
+                    height: 70
+                    anchors.centerIn: parent
+                    textLeftMargin: 30
+                    textRightMargin: 30
+                    placeholderText: qsTr("Поиск музыки...")
                     color: c_textPrimary
+                    placeholderColor: c_textSecondary
+                    font.pixelSize: Theme.fontSizeMedium
+
+                    background: null
+                    labelVisible: false
+
+                    focusOutBehavior: FocusBehavior.KeepFocus
+                    EnterKey.enabled: true
+                    EnterKey.iconSource: "image://theme/icon-m-enter"
+                    EnterKey.onClicked: searchField.focus = false
+
+                    onTextChanged: {
+                        var trimmedText = text.trim()
+                        if (trimmedText === currentQuery) return
+                        searchDebounceTimer.pendingQuery = trimmedText
+                        searchDebounceTimer.restart()
+                    }
                 }
 
-                // КРАСИВОЕ ПОЛЕ ПОИСКА (Адаптивное)
-                Rectangle {
-                    id: searchContainer
-                    width: parent.width
-                    height: 80
-                    radius: 20
-                    color: isDark ? c_surface : "#F5E9DE"
-                    border.width: 1
-                    border.color: searchField.activeFocus ? c_accent : c_divider
+                Timer {
+                    id: searchDebounceTimer
+                    interval: 500
+                    repeat: false
+                    property string pendingQuery: ""
+                    onTriggered: {
+                        jamendoApi.reset()
+                        jamendoTracksModel.clear()
+                        nextOffset = 0
+                        hasMore = true
+                        currentQuery = pendingQuery
 
-                    // Тень для поиска в светлой теме
-                    layer.enabled: !isDark
-                    layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
-
-                    TextField {
-                        id: searchField
-                        width: parent.width
-                        height: 70
-                        anchors.centerIn: parent
-                        textLeftMargin: 30
-                        textRightMargin: 30
-                        placeholderText: qsTr("Поиск музыки...")
-                        color: c_textPrimary
-                        placeholderColor: c_textSecondary
-                        font.pixelSize: Theme.fontSizeMedium
-
-                        background: null
-                        labelVisible: false
-
-                        onTextChanged: {
-                            var trimmedText = text.trim()
-                            if (trimmedText === currentQuery) return
-                            searchDebounceTimer.pendingQuery = trimmedText
-                            searchDebounceTimer.restart()
-                        }
-                    }
-
-                    Timer {
-                        id: searchDebounceTimer
-                        interval: 500
-                        repeat: false
-                        property string pendingQuery: ""
-                        onTriggered: {
-                            jamendoApi.reset()
-                            jamendoTracksModel.clear()
-                            nextOffset = 0
-                            hasMore = true
-                            currentQuery = pendingQuery
-
-                            if (currentQuery.length > 2) {
-                                lastRequestedLimit = initialLimit
-                                jamendoApi.searchTracksOffset(currentQuery, 0, initialLimit)
-                            } else if (currentQuery.length === 0) {
-                                lastRequestedLimit = initialLimit
-                                jamendoApi.getTracksOffset(0, initialLimit)
-                            }
+                        if (currentQuery.length > 2) {
+                            lastRequestedLimit = initialLimit
+                            jamendoApi.searchTracksOffset(currentQuery, 0, initialLimit)
+                        } else if (currentQuery.length === 0) {
+                            lastRequestedLimit = initialLimit
+                            jamendoApi.getTracksOffset(0, initialLimit)
                         }
                     }
                 }
             }
         }
+    }
 
-        delegate: ListItem {
-            id: trackCard
-            contentHeight: 110
+    // СПИСОК ТРЕКОВ С ИСПОЛЬЗОВАНИЕМ TRACKDELEGATE
+    SilicaListView {
+        id: listView
+        anchors.top: fixedHeaderBlock.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: bottomBar.top
+        clip: true
+        spacing: 12
+        model: jamendoTracksModel
+
+        delegate: TrackDelegate {
+            id: trackDelegateItem
             width: listView.width
-            highlightedColor: "transparent"
 
-            menu: ContextMenu {
-                MenuItem {
-                    text: qsTr("Информация")
-                    onClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": model })
-                }
-                MenuItem {
-                    text: qsTr("Похожие треки")
-                    onClicked: pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": model })
-                }
-                MenuItem {
-                    text: qsTr("Добавить в плейлист")
-                    onClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": model })
-                }
+            // Включаем встроенную кнопку скачивания из TrackDelegate.qml
+            showDownloadButton: true
+
+            // Формируем структуру объекта track, идентичную локальной модели
+            track: {
+                "trackId": model.trackId || "",
+                "title": model.title || "Unknown",
+                "artist": model.artist || "Unknown",
+                "album": model.album || "",
+                "url": model.url || "",
+                "coverUrl": model.coverUrl || "",
+                "duration": model.duration || 0,
+                "source": "jamendo"
             }
 
-            Rectangle {
-                id: cardContent
-                width: parent.width - 40
-                height: 100
-                radius: 24
-                anchors.centerIn: parent
+            isPlaying: track &&
+                       currentTrackId === track.trackId &&
+                       player.isPlaying
 
-                // Адаптивная заливка карточки
-                color: {
-                    if (trackCard.highlighted) return isDark ? "#251D18" : "#F5EADF"
-                    return isDark ? c_surface : "#FFFFFF"
-                }
+            onClicked: playThisTrack(index)
 
-                border.width: 1
-                border.color: model.trackId === currentTrackId ? c_accent : (isDark ? "#15FFFFFF" : "#10000000")
-
-                // Тень для светлой темы
-                layer.enabled: !isDark
-                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#08000000'; verticalOffset: 4 }", parent)
-
-                Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    spacing: 20
-
-                    Rectangle {
-                        width: 70; height: 70
-                        radius: 14
-                        color: isDark ? "#0F0B09" : "#E5D5C8"
-                        anchors.verticalCenter: parent.verticalCenter
-                        clip: true
-                        Image {
-                            anchors.fill: parent
-                            source: model.coverUrl ? model.coverUrl : "image://theme/icon-m-music"
-                            fillMode: Image.PreserveAspectCrop
-                        }
-                    }
-
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 160
-                        spacing: 4
-
-                        Label {
-                            text: model.title
-                            font.pixelSize: 26
-                            font.bold: model.trackId === currentTrackId
-                            color: model.trackId === currentTrackId ? c_accent : c_textPrimary
-                            width: parent.width
-                            elide: Text.ElideRight
-                        }
-
-                        Label {
-                            text: model.artist
-                            font.pixelSize: 18
-                            color: c_textSecondary
-                            width: parent.width
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    IconButton {
-                        id: downloadBtn
-                        anchors.verticalCenter: parent.verticalCenter
-                        property bool isDownloaded: fileDownloader.isDownloaded(model.trackId)
-                        icon.source: isDownloaded ? "image://theme/icon-m-acknowledge" : "image://theme/icon-m-download"
-                        icon.color: isDownloaded ? c_accent : c_textSecondary
-                        enabled: !isDownloaded
-                        onClicked: {
-                            fileDownloader.downloadTrack(model.url, model.trackId, model.artist, model.title, model.coverUrl)
-                        }
-                    }
-                }
-            }
-
-            onClicked: {
-                if (player.currentTrackId === model.trackId && player.isPlaying) {
+            onPlayClicked: {
+                if (player.currentTrackId === track.trackId && player.isPlaying) {
                     player.pause()
                 } else {
-                    player.playTrackAt(index)
+                    playThisTrack(index)
                 }
             }
+
+            // Обработка сигнала скачивания из TrackDelegate.qml
+            onDownloadClicked: {
+                fileDownloader.downloadTrack(track.url, track.trackId, track.artist, track.title, track.coverUrl)
+            }
+
+            // Перенаправление действий контекстного меню стандартного делегата
+            onAddToPlaylistClicked: pageStack.push(Qt.resolvedUrl("../components/PlaylistPickerDialog.qml"), { "track": track })
+            onInfoClicked: pageStack.push(Qt.resolvedUrl("../components/TrackInfoDialog.qml"), { "track": track })
+            onRecommendationsClicked: pageStack.push(Qt.resolvedUrl("RecommendationsPage.qml"), { "currentTrack": track })
+
+            // Для треков из Jamendo удаление из памяти устройства обрабатывается через логику, аналогичную локальной
+            onDeleteClicked: console.log("Удаление треков из Jamendo не поддерживается напрямую")
         }
 
         footer: Item {
@@ -300,6 +253,25 @@ Page {
         else jamendoApi.getTracksOffset(nextOffset, loadMoreLimit)
     }
 
+    function playThisTrack(targetIndex) {
+        var queue = []
+        for (var i = 0; i < jamendoTracksModel.count; i++) {
+            var item = jamendoTracksModel.get(i)
+            queue.push({
+                "trackId": item.trackId,
+                "title": item.title,
+                "artist": item.artist,
+                "album": item.album || "",
+                "url": item.url,
+                "coverUrl": item.coverUrl || "",
+                "duration": item.duration || 0,
+                "source": "jamendo"
+            })
+        }
+        player.setQueue(queue)
+        player.playTrackAt(targetIndex)
+    }
+
     Component.onCompleted: {
         jamendoApi.reset()
         jamendoTracksModel.clear()
@@ -336,7 +308,6 @@ Page {
         height: 75
         radius: 37.5
 
-        // Адаптивный фон уведомления
         color: isDark ? Qt.rgba(26/255, 20/255, 17/255, 0.95) : Qt.rgba(245/255, 233/255, 222/255, 0.95)
         border.color: c_accent
         border.width: 1

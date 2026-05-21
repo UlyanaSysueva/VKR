@@ -74,14 +74,13 @@ Page {
                 Column {
                     anchors.fill: parent
                     anchors.margins: 24
-                    anchors.topMargin: 60
                     spacing: 8
 
                     Label {
                         text: track ? track.title : qsTr("Текст песни")
                         font.pixelSize: 38
                         font.bold: true
-                        color: c_headerTitle
+                        color: c_accent
                         width: parent.width
                         elide: Text.ElideRight
                     }

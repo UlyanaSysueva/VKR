@@ -68,7 +68,6 @@ Page {
             Column {
                 anchors.fill: parent
                 anchors.margins: 24
-                anchors.topMargin: 54
                 spacing: 12
 
                 Label {

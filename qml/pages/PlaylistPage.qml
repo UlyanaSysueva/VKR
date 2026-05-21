@@ -82,7 +82,6 @@ Page {
             Column {
                 anchors.fill: parent
                 anchors.margins: 24
-                anchors.topMargin: 54
                 spacing: 8
                 Label {
                     text: playlistManager.currentPlaylistName || qsTr("Сплав мелодий")

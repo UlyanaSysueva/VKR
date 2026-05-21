@@ -8,6 +8,7 @@
 #include <QUrl>
 #include <QSslConfiguration>
 #include <QSslSocket>
+#include <QDateTime>
 
 static const QString JAMENDO_CLIENT_ID = QStringLiteral("e464e703");
 static const QString JAMENDO_BASE_URL = QStringLiteral("https://api.jamendo.com/v3.0");
@@ -17,6 +18,7 @@ JamendoApi::JamendoApi(QObject *parent) : QObject(parent),
         m_requestCounter(0),
         m_currentReply(nullptr) {
     qDebug() << "JamendoApi created";
+    qsrand(QDateTime::currentMSecsSinceEpoch() / 1000);
 
     m_networkManager = new QNetworkAccessManager(this);
     m_searchTimer = new QTimer(this);
@@ -46,6 +48,8 @@ JamendoApi::JamendoApi(QObject *parent) : QObject(parent),
         emit errorOccurred("Request timeout");
     });
 }
+
+
 
 
 JamendoApi::~JamendoApi() {
@@ -202,11 +206,16 @@ void JamendoApi::searchTracksOffset(const QString &query, int offset, int limit)
 void JamendoApi::makeRequest(const QString &url) {
     if (url.isEmpty()) return;
 
-    if (m_loading && m_currentReply) {
-        qDebug() << "C++: Request ongoing, resetting actively.";
+    if (m_loading ) {
+        qDebug() << "C++: Request ongoing, cancelling old one.";
+        if (m_currentReply) {
+            m_currentReply->abort();
+            m_currentReply->deleteLater();
+            m_currentReply = nullptr;
+        }
+        setLoading(false);
     }
 
-    reset();
     setLoading(true);
 
     m_timeoutTimer->stop();
@@ -227,9 +236,13 @@ void JamendoApi::makeRequest(const QString &url) {
     qDebug() << "C++: [ID:" << requestId << "] Sending request to:" << url;
 
     m_currentReply = m_networkManager->get(request);
+    connect(m_currentReply, &QNetworkReply::finished, [](){ qDebug() << "Reply finished"; });
 
     connect(m_currentReply, &QNetworkReply::finished, this, [this, requestId]() {
-        if (requestId != m_requestCounter) return;
+        if (requestId != m_requestCounter) {
+            m_currentReply->deleteLater();
+            return;
+        }
 
         m_timeoutTimer->stop();
         setLoading(false);
@@ -369,5 +382,109 @@ void JamendoApi::fetchSmartRecommendations(const QString &genre, const QString &
             "&include=musicinfo+stats";
 
     qDebug() << "C++: Fetching smart recommendations for:" << finalGenre;
+    makeRequest(url);
+}
+
+void JamendoApi::getTracksByGenre(const QString &genreTag, int offset, int limit) {
+    if (genreTag.trimmed().isEmpty()) return;
+    if (limit <= 0) limit = 30;
+    int finalOffset = offset;
+    if (offset <= 0) {
+        finalOffset = qrand() % 40;
+    }
+
+    QStringList orders = { "popularity_month", "popularity_total", "buzzrate" };
+    QString randomOrder = orders.at(qrand() % orders.size());
+
+    // Для жанров используем сортировку по недельной популярности, чтобы выдача была живой
+    QString url = JAMENDO_BASE_URL +
+        "/tracks/?client_id=" + JAMENDO_CLIENT_ID +
+        "&format=json" +
+        "&limit=" + QString::number(limit) +
+        "&offset=" + QString::number(offset) +
+        "&tags=" + genreTag.trimmed().toLower() +
+        "&include=musicinfo+stats" +
+        "&order=" + randomOrder;
+
+    qDebug() << "C++: Fetching tracks by genre:" << genreTag << "| Offset:" << offset;
+    makeRequest(url);
+}
+
+void JamendoApi::getTracksByCountry(const QString &countryCode, int offset, int limit) {
+    if (countryCode.trimmed().isEmpty()) return;
+    if (limit <= 0) limit = 30;
+    int finalOffset = offset;
+    if (offset <= 0) {
+        finalOffset = qrand() % 40;
+    }
+
+    QStringList orders = { "popularity_month", "popularity_total", "buzzrate" };
+    QString randomOrder = orders.at(qrand() % orders.size());
+
+    // Фильтрация Jamendo API по геопозиции автора использует параметр location_country
+    QString url = JAMENDO_BASE_URL +
+        "/tracks/?client_id=" + JAMENDO_CLIENT_ID +
+        "&format=json" +
+        "&limit=" + QString::number(limit) +
+        "&offset=" + QString::number(offset) +
+        "&location_country=" + countryCode.trimmed().toUpper() +
+        "&include=musicinfo+stats" +
+        "&order=" + randomOrder;
+
+    qDebug() << "C++: Fetching tracks by country:" << countryCode << "| Offset:" << offset;
+    makeRequest(url);
+}
+
+void JamendoApi::getTracksByFilter(const QString &filterType, const QString &filterValue, int offset, int limit) {
+    qDebug() << "C++: Filter called:" << filterType << filterValue;
+    if (filterType.isEmpty() || filterValue.isEmpty()) {
+        qDebug() << "C++: Filters empty, loading default popular tracks.";
+        getPopularTracks(offset / (limit > 0 ? limit : 20), limit);
+        return;
+    }
+    if (filterValue.contains("|")) {
+        QStringList parts = filterValue.split("|");
+        getTracksCombined(parts[0], parts[1], offset, limit);
+    }
+    // Стандартные вызовы
+    else if (filterType == "tags" || filterType == "language_tag") {
+        getTracksByGenre(filterValue, offset, limit);
+    } else if (filterType == "location_country") {
+        getTracksByCountry(filterValue, offset, limit);
+    } else qWarning() << "C++: No matching filter type found for:" << filterType;
+}
+
+void JamendoApi::getTracksCombined(const QString &tag, const QString &country, int offset, int limit) {
+    if (limit <= 0) limit = 30;
+        QStringList orders = { "popularity_month", "popularity_total", "buzzrate" };
+        QString randomOrder = orders.at(qrand() % orders.size());
+
+        // ИСПРАВЛЕНО: удалены троеточие и добавлены обязательные параметры API
+        QString url = JAMENDO_BASE_URL + "/tracks/?client_id=" + JAMENDO_CLIENT_ID +
+                      "&format=json" +
+                      "&limit=" + QString::number(limit) +
+                      "&offset=" + QString::number(offset) +
+                      "&include=musicinfo+stats" +
+                      "&order=" + randomOrder;
+
+        if (!tag.trimmed().isEmpty()) url += "&tags=" + tag.trimmed().toLower();
+        if (!country.trimmed().isEmpty()) url += "&location_country=" + country.trimmed().toUpper();
+
+        qDebug() << "C++: Combined search URL:" << url;
+        makeRequest(url);
+}
+
+void JamendoApi::getSimilarTracks(const QString &trackId, int limit) {
+    if (trackId.isEmpty()) return;
+    if (limit <= 0) limit = 20;
+
+    // В Jamendo API параметр "similar" позволяет искать похожие на конкретный ID
+    QString url = JAMENDO_BASE_URL + "/tracks/?client_id=" + JAMENDO_CLIENT_ID +
+                  "&format=json" +
+                  "&limit=" + QString::number(limit) +
+                  "&similar=" + trackId +
+                  "&include=musicinfo+stats";
+
+    qDebug() << "C++: Fetching similar tracks for ID:" << trackId;
     makeRequest(url);
 }
