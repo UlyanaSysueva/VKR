@@ -2,34 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
 <context>
-    <name>AboutPage</name>
-    <message>
-        <location filename="../qml/pages/AboutPage.qml" line="48"/>
-        <source>О приложении</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/AboutPage.qml" line="55"/>
-        <source>MAurora — музыкальный плеер для Aurora OS</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/AboutPage.qml" line="113"/>
-        <source>Copyright (c) 2024. All rights reserved.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/AboutPage.qml" line="121"/>
-        <source>Доступен исходный код по лицензии BSD-3-Clause</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/AboutPage.qml" line="106"/>
-        <source>Лицензия BSD-3-Clause</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>BottomPlayerBar</name>
     <message>
         <location filename="../qml/components/BottomPlayerBar.qml" line="144"/>
@@ -182,13 +154,13 @@
 <context>
     <name>LocalMusic</name>
     <message>
-        <location filename="../src/services/localmusic.cpp" line="109"/>
-        <location filename="../src/services/localmusic.cpp" line="244"/>
+        <location filename="../src/services/localmusic.cpp" line="112"/>
+        <location filename="../src/services/localmusic.cpp" line="247"/>
         <source>Неизвестный исполнитель</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/services/localmusic.cpp" line="170"/>
+        <location filename="../src/services/localmusic.cpp" line="173"/>
         <source>Неизвестный альбом</source>
         <translation type="unfinished"></translation>
     </message>
@@ -261,24 +233,6 @@
     <message>
         <location filename="../qml/pages/LyricsPage.qml" line="134"/>
         <source>Слова песни еще не записаны...</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>MainPage</name>
-    <message>
-        <location filename="../qml/pages/MainPage.qml" line="35"/>
-        <source>Хаюшкиии))) Надеюсь, ты жив(а)?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/MainPage.qml" line="72"/>
-        <source>Добро пожаловать в MAurora!</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../qml/pages/MainPage.qml" line="80"/>
-        <source>Твоя музыка — твои правила</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -357,18 +311,36 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/pages/PlaylistsPage.qml" line="239"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="141"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="184"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="194"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="214"/>
+        <source>Имя плейлиста изменено</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="288"/>
         <source>Изменить название</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/pages/PlaylistsPage.qml" line="254"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="303"/>
         <source>Удалить плейлист</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/pages/PlaylistsPage.qml" line="283"/>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="333"/>
         <source>Новый плейлист</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="345"/>
+        <source>Плейлист создан</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/PlaylistsPage.qml" line="348"/>
+        <source>Не удалось создать плейлист</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

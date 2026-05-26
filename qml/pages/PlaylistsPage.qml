@@ -109,6 +109,7 @@ Page {
             highlightedColor: "transparent"
 
             property bool isEditing: index === editingIndex
+            property var playlistIdData: playlistManager.playlistIds[index]
 
             Rectangle {
                 id: cardContent
@@ -128,7 +129,22 @@ Page {
 
                 // Тень для светлой темы
                 layer.enabled: !isDark
-                layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 15; color: '#10000000'; verticalOffset: 4 }", parent)
+                layer.effect: Qt.createQmlObject('import QtGraphicalEffects 1.0; DropShadow { samples: 15; color: "#10000000"; verticalOffset: 4 }', parent)
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        if (isEditing && !editField.activeFocus) {
+                            // Клик вне поля ввода при редактировании - сохраняем и выходим
+                            if (editField.text.trim() !== "" && editField.text !== playlistManager.playlistNames[index]) {
+                                playlistManager.renamePlaylist(playlistManager.playlistIds[index], editField.text.trim());
+                                toastMessage = qsTr("Имя плейлиста изменено")
+                                toastTimer.restart()
+                            }
+                            editingIndex = -1
+                        }
+                    }
+                }
 
                 Item {
                     anchors.fill: parent
@@ -136,7 +152,8 @@ Page {
                     anchors.rightMargin: 10
 
                     Label {
-                        text: modelData
+                        id: playlistLabel
+                        text: playlistManager.playlistNames[index]
                         color: isEditing ? c_accent : c_textPrimary
                         font.pixelSize: 28
                         anchors.verticalCenter: parent.verticalCenter
@@ -153,14 +170,30 @@ Page {
                         anchors.left: parent.left
                         anchors.right: menuBtn.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData
+                        text: playlistManager.playlistNames[index]
                         color: c_textPrimary
                         font.pixelSize: 28
                         background: null
                         labelVisible: false
                         onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+                        onFocusChanged: {
+                            if (!focus && visible) {
+                                if (text.trim() !== "" && text !== playlistManager.playlistNames[index]) {
+                                    var playlistId = playlistManager.playlistIds[index]
+                                    playlistManager.renamePlaylist(playlistId, text.trim());
+                                    toastMessage = qsTr("Имя плейлиста изменено")
+                                    toastTimer.restart()
+                                }
+                                // Не сбрасываем editingIndex автоматически - пользователь может вернуть фокус
+                            }
+                        }
                         Keys.onReturnPressed: {
-                            if (text.trim() !== "") playlistManager.renamePlaylist(playlistManager.playlistIds[index], text);
+                            if (text.trim() !== "") {
+                                var playlistId = playlistManager.playlistIds[index]
+                                playlistManager.renamePlaylist(playlistId, text.trim());
+                                toastMessage = qsTr("Имя плейлиста изменено")
+                                toastTimer.restart()
+                            }
                             editingIndex = -1
                         }
                         Keys.onEscapePressed: editingIndex = -1
@@ -174,6 +207,15 @@ Page {
                         icon.color: playlistItem.highlighted ? c_textPrimary : c_accent
                         opacity: isEditing ? 0.0 : 1.0
                         onClicked: {
+                            if (isEditing) {
+                                // Если в режиме редактирования, сначала сохраняем
+                                if (editField.text.trim() !== "" && editField.text !== playlistManager.playlistNames[index]) {
+                                    playlistManager.renamePlaylist(playlistManager.playlistIds[index], editField.text.trim());
+                                    toastMessage = qsTr("Имя плейлиста изменено")
+                                    toastTimer.restart()
+                                }
+                                editingIndex = -1
+                            }
                             selectedPlaylistIndex = index
                             menuOpen = true
                         }
@@ -183,10 +225,17 @@ Page {
 
             onClicked: {
                 if (isEditing) {
+                    // Если кликнули на плейлист в режиме редактирования, сохраняем и выходим
                     editingIndex = -1
                 } else {
                     playlistManager.loadPlaylist(playlistManager.playlistIds[index]);
                     pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"))
+                }
+            }
+
+            onDoubleClicked: {
+                if (!isEditing) {
+                    editingIndex = index
                 }
             }
         }
@@ -205,7 +254,7 @@ Page {
 
         // Тень для меню в светлой теме
         layer.enabled: !isDark
-        layer.effect: Qt.createQmlObject("import QtGraphicalEffects 1.0; DropShadow { blur: 30; color: '#40000000'; verticalOffset: -10 }", parent)
+        layer.effect: Qt.createQmlObject('import QtGraphicalEffects 1.0; DropShadow { samples: 30; color: "#40000000"; verticalOffset: -10 }', parent)
 
         Rectangle {
             width: parent.width
@@ -280,9 +329,24 @@ Page {
             icon.source: "image://theme/icon-m-add"
             icon.color: "white"
             onClicked: {
-                var newName = qsTr("Новый плейлист") + " " + (playlistManager.playlistNames.length + 1)
-                if (playlistManager.createPlaylist(newName)) {
-                    editingIndex = playlistManager.playlistNames.length - 1
+                // Генерируем уникальное имя плейлиста
+                var baseName = qsTr("Новый плейлист")
+                var newName = baseName
+                var counter = 1
+                
+                // Проверяем существующие имена и генерируем уникальное
+                while (playlistManager.playlistNames.indexOf(newName) >= 0) {
+                    newName = baseName + " " + counter
+                    counter++
+                }
+                
+                var success = playlistManager.createPlaylist(newName)
+                if (success) {
+                    toastMessage = qsTr("Плейлист создан")
+                    toastTimer.restart()
+                } else {
+                    toastMessage = qsTr("Не удалось создать плейлист")
+                    toastTimer.restart()
                 }
             }
         }
@@ -292,5 +356,64 @@ Page {
         id: bottomBar
         anchors.bottom: parent.bottom
         z: 10
+    }
+    Connections {
+        target: playlistManager
+        onPlaylistNamesChanged: {
+            // Принудительная перезагрузка модели
+            var oldModel = listView.model
+            listView.model = null
+            listView.model = oldModel
+        }
+    }
+
+    // --- TOAST УВЕДОМЛЕНИЯ ---
+    property string toastMessage: ""
+
+    Rectangle {
+        id: toastPopup
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: bottomBar.top
+        anchors.bottomMargin: 20
+
+        width: toastLabel.width + 80
+        height: 75
+        radius: 37.5
+
+        color: isDark ? Qt.rgba(26/255, 20/255, 17/255, 0.95) : Qt.rgba(245/255, 233/255, 222/255, 0.95)
+        border.color: c_accent
+        border.width: 1
+
+        opacity: toastMessage !== "" ? 1.0 : 0.0
+        scale: toastMessage !== "" ? 1.0 : 0.8
+        visible: opacity > 0
+
+        Behavior on opacity { FadeAnimation {} }
+        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 15
+
+            Icon {
+                source: "image://theme/icon-s-check"
+                color: c_accent
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Label {
+                id: toastLabel
+                text: toastMessage
+                color: c_textPrimary
+                font.pixelSize: Theme.fontSizeSmall
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+    }
+
+    Timer {
+        id: toastTimer
+        interval: 3000
+        onTriggered: toastMessage = ""
     }
 }

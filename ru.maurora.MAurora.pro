@@ -38,11 +38,9 @@ DISTFILES += rpm/ru.maurora.MAurora.spec \
  qml/components/PlaylistPickerDialog.qml \
  qml/components/TrackDelegate.qml \
  qml/components/TrackInfoDialog.qml \
- qml/pages/AboutPage.qml \
  qml/pages/LibraryPage.qml \
  qml/pages/LocalMusicPage.qml \
  qml/pages/JamendoPage.qml \
- qml/pages/MainPage.qml \
  qml/pages/PlaylistPage.qml \
  qml/pages/PlaylistsPage.qml \
  qml/pages/RecommendationsPage.qml \

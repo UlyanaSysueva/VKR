@@ -163,12 +163,6 @@ void Player::playTrackAt(int index) {
     QTimer::singleShot(500, m_mediaPlayer, &QMediaPlayer::play);
 }
 
-
-
-
-
-
-
 int Player::findTrackIndex(const QString &trackId) const {
     if (trackId.isEmpty()) return -1;
 
